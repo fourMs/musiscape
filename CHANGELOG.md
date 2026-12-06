@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 ## [Unreleased]
 
 ### Changed
+- Tested on Python 3.13 and 3.14 as well as 3.10 and 3.12; the suite passes on 3.14 (2026-12-06).
 - `setlist.align_setlist` tells names from ordinary words. A title of three or more capitalised
   words is a sentence and matches only as a phrase ("Machine Synchresis", never "Machine" or
   "Information"); people still match on a surname alone. A name that two acts share, a candidate
