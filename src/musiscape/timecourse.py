@@ -222,6 +222,19 @@ def section_summary(tc: dict, boundaries) -> list[dict]:
     return rows
 
 
+def _smooth(v, w=15):
+    """Moving mean over ``w`` points that averages only the points present: at the edges and next
+    to missing values it divides by the number of points inside the window, so a constant curve
+    stays constant to its ends instead of falling towards zero."""
+    v = np.asarray(v, dtype=float)
+    ok = np.isfinite(v)
+    k = np.ones(w)
+    num = np.convolve(np.where(ok, v, 0.0), k, "same")
+    den = np.convolve(ok.astype(float), k, "same")
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(den > 0, num / den, np.nan)
+
+
 def timecourse_figures(tc: dict, out_dir, prefix: str = "", title: str = "", boundaries=()) -> dict:
     """Write the chromagram, tempogram and time-course figures, and the raw strips.
 
@@ -243,7 +256,7 @@ def timecourse_figures(tc: dict, out_dir, prefix: str = "", title: str = "", bou
 
     os.makedirs(out_dir, exist_ok=True)
     t, dur = tc["t"], tc["duration"]
-    sm = lambda v, w=15: np.convolve(np.nan_to_num(v), np.ones(w) / w, "same")  # noqa: E731
+    sm = _smooth
     paths = {}
     fig, axs = plt.subplots(2, 1, figsize=(20, 7), sharex=True)
     axs[0].imshow(tc["chroma"], aspect="auto", origin="lower", cmap="magma", extent=[0, dur, -0.5, 11.5], interpolation="nearest")

@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 
 ## [Unreleased]
 
+### Fixed
+- `timecourse_figures` smooths each curve as a mean over the points present, so the level, register, brightness and harmonic share no longer bend towards zero in the first and last 7 s of a recording.
+
 ### Changed
 - Documentation: figures for the concert flatness split, the concert timeline, the tempogram and the time-course, drawn on seeded synthetic audio by `scripts/generate_doc_figures.py`; opening examples on the collections and features pages; docstring types so `mkdocs build --strict` passes.
 - Tested on Python 3.13 and 3.14 as well as 3.10 and 3.12; the suite passes on 3.14 (2026-12-06).

@@ -91,3 +91,11 @@ def test_foreground_separates_tone_from_bass():
     lab = foreground.foreground_labels(fg)
     assert (lab[1:9] == "pitched").mean() > 0.7 and (lab[11:19] == "low").mean() > 0.7
     assert np.nanmedian(fg["f0_midi"][1:9]) == pytest.approx(69, abs=1)
+
+
+def test_smooth_keeps_a_constant_curve_constant_to_its_ends():
+    from musiscape.timecourse import _smooth
+    v = np.full(100, -32.0)
+    v[40] = np.nan
+    out = _smooth(v, 15)
+    assert np.allclose(out, -32.0)
