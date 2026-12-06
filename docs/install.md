@@ -8,8 +8,8 @@ This pulls in the scientific stack (numpy, scipy, librosa, soundfile,
 matplotlib) and [ambiscape](https://github.com/fourMs/ambiscape), whose
 `music` module provides the circular statistics and Schaeffer proxies.
 
-MP3 decoding uses librosa's backends; on Linux you may want `ffmpeg`
-installed system-wide for the widest codec coverage. WAV, FLAC and OGG work
+MP3 decoding uses librosa's backends. On Linux, install `ffmpeg`
+system-wide for the widest codec coverage. WAV, FLAC and OGG work
 out of the box via libsndfile.
 
 Optional extras:

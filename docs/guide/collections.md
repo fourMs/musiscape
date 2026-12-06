@@ -11,14 +11,14 @@ coll.album_names        # ["ebb tide", "inta", ...]
 coll.tracks             # flat list across albums
 ```
 
-This is deliberately tag-free: album membership comes from folders, titles
-from filenames. Two consequences worth knowing:
+The scan is tag-free by design: album membership comes from folders, titles
+from filenames. This has two consequences:
 
 - Duplicates count twice. If a collection holds both `mp3/` and lossless
-  `wav/` copies, both are scanned. Point musiscape at the subset you want
+  `wav/` copies, both are scanned. Point musiscape at the subset to be
   analysed (or build a symlink/copy tree).
 - Nested folders are albums too. `wav cd quality/Album_wav/` becomes its
   own album named by the relative path.
 
 Supported extensions: `.mp3 .wav .flac .ogg .m4a .aiff .aif`. Decoding goes
-through librosa; every analysis runs on a mono 22.05 kHz reference.
+through librosa, and all analysis runs on a mono 22.05 kHz reference.

@@ -10,11 +10,10 @@
 A Python toolbox for analysing large music collections and long music
 recordings.
 
-Point it at a folder of audio files, where each subfolder counts as an
-album, and it renders figures, tables and thumbnails that let you compare
-many tracks at a glance: albums, similarity, outliers, categories. Point it
-at a concert recording instead and it finds the songs inside it first, so
-the same tools apply to a live set.
+Given a folder of audio files, where a subfolder counts as an album, it
+renders figures, tables and thumbnails that compare many tracks at a glance:
+albums, similarity, outliers, categories. Given a concert recording, it first
+finds the songs inside it, so the same tools apply to a live set.
 
 ## Install
 
@@ -29,7 +28,7 @@ musiscape report ~/Music/my-collection
 ```
 
 One command runs the whole pipeline and writes `analysis/README.md` next to
-your music: an album table, a similarity landscape, self-explaining
+the music: an album table, a similarity landscape, self-explaining
 categories, and the corpus extremes.
 
 ![Per-album fingerprint bars from a synthetic demo collection](docs/img/fingerprints.png)
@@ -65,9 +64,9 @@ per track, and `-k` fixes the number of categories.
 
 ## Learn more
 
-- [Documentation](https://fourms.github.io/musiscape/)—guides, an
+- [Documentation](https://fourms.github.io/musiscape/): guides, an
   illustrated gallery of the visualisation styles, and the API reference
-- [Wiki](https://github.com/fourMs/musiscape/wiki)—methodology notes and a
+- [Wiki](https://github.com/fourMs/musiscape/wiki): methodology notes and a
   case study
 
 The toolbox is meant for quick visualisations and overviews. Combine it
@@ -85,13 +84,13 @@ Parts of the toolbox that work on their own:
 
 ## What it does not do
 
-musiscape gives overviews of collections and is meant to be combined with listening. It does not go deep on a single track; for that use [librosa](https://librosa.org/) directly or the MIR Toolbox. It does not describe places, which is ambiscape's subject, and it is not real-time.
+musiscape gives overviews of collections and is meant to be combined with listening. It does not go deep on a single track, which is better done with [librosa](https://librosa.org/) or the MIR Toolbox. It does not describe places, which is ambiscape's subject, and it is not real-time.
 
 ## The four toolboxes
 
 Four packages from the [fourMs lab](https://github.com/fourMs) at the
-University of Oslo, each released separately on PyPI. Which one you want is
-decided by what you have in hand rather than by what you want to know:
+University of Oslo, released separately on PyPI. The choice of package
+follows from the data in hand:
 
 | you have | use | it gives you |
 |---|---|---|
@@ -101,18 +100,16 @@ decided by what you have in hand rather than by what you want to know:
 | a recording of a place — mono, stereo, binaural or ambisonic | [ambiscape](https://github.com/fourMs/ambiscape) | the sonic ambience of that place: level, spectrum, space, rhythm, sources |
 
 Where a measure appears in more than one package it has a single owner and a
-single implementation, so the answer does not depend on which package you
+single implementation, so the answer does not depend on which package was
 called. Circular statistics belong to micromotion, and musiscape imports
-pulse clarity, fifths-circle centres and the Rayleigh test from there rather
-than keeping its own copy. A test in each package checks its numbers against
-the owner's and fails if they diverge.
+pulse clarity, fifths-circle centres and the Rayleigh test from there. A test
+in every package checks its numbers against the owner's and fails if they
+diverge.
 
-musiscape requires micromotion, which `pip` installs for you; that is the
-only sibling it needs. Its own boundary with ambiscape is worth stating,
-since both read audio: ambiscape is about a PLACE and its sonic ambience,
-musiscape about a COLLECTION of music. Music analysis moved out of ambiscape
-into musiscape on 2026-08-12, so a release of either from before then may
-still carry the other's functions.
+musiscape requires micromotion, which `pip` installs with it, and needs no
+other sibling. Both musiscape and ambiscape read audio. ambiscape is about a
+PLACE and its sonic ambience, musiscape about a COLLECTION of music. A release
+of either from before 2026-08-12 may still carry the other's functions.
 
 ## Licence and credit
 
@@ -128,9 +125,9 @@ Cite the concept DOI, which always resolves to the newest version:
 > Jensenius, A. R. (2026). *musiscape: A Python toolbox for analysing large music collections and
 > long music recordings* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.21964192
 
-Where the exact behaviour matters, add the version you ran. Every release has its own DOI, listed
+Where the exact behaviour matters, add the version used. Every release has its own DOI, listed
 on the [Zenodo record](https://doi.org/10.5281/zenodo.21964192).
 
-An older concept DOI, https://doi.org/10.5281/zenodo.21948999, is frozen at 0.5.0. It was created by a hand deposit made on 2026-08-15, before the Zenodo GitHub integration was archiving this repository; the integration began working the next day and every release since is under the DOI above. Zenodo cannot merge two concepts, so both records exist and only one of them advances. Cite the DOI above.
+An older concept DOI, https://doi.org/10.5281/zenodo.21948999, is frozen at 0.5.0. It comes from a hand deposit made on 2026-08-15, and every later release is under the DOI above. Zenodo cannot merge two concepts, so both records exist and only one of them advances. Cite the DOI above.
 
 `CITATION.cff` in this repository carries the same information in machine-readable form.
