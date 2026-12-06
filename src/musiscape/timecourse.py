@@ -45,7 +45,7 @@ def key_from_chroma(chroma_mean) -> tuple[str, float]:
     """The best-matching key for a 12-bin chroma vector, and its profile correlation.
 
     Args:
-        chroma_mean: Twelve values, C first.
+        chroma_mean (array-like): Twelve values, C first.
 
     Returns:
         tuple: ``(name, r)`` such as ``("A minor", 0.71)``; the correlation is the maximum over
@@ -102,7 +102,7 @@ def music_timecourse(y, sr: int, hop: int = 512, key_window_s: float = 30.0,
     """The per-second time-course of a recording's pitch, harmony, pulse and timbre.
 
     Args:
-        y: Mono audio.
+        y (np.ndarray): Mono audio.
         sr (int): Sample rate.
         hop (int): STFT hop in samples for the underlying frame analysis. Defaults to 512.
         key_window_s (float): Window for the key estimates. Defaults to 30 s.
@@ -192,7 +192,7 @@ def section_summary(tc: dict, boundaries) -> list[dict]:
 
     Args:
         tc (dict): From :func:`music_timecourse`.
-        boundaries: Section boundary times in seconds; the recording's start and end are added.
+        boundaries (list): Section boundary times in seconds; the recording's start and end are added.
 
     Returns:
         list: Dicts with ``section``, ``start``, ``end``, ``key``, ``key_r``, ``tempo_bpm_median``,
@@ -227,10 +227,10 @@ def timecourse_figures(tc: dict, out_dir, prefix: str = "", title: str = "", bou
 
     Args:
         tc (dict): From :func:`music_timecourse`.
-        out_dir: Folder for the PNGs.
+        out_dir (str | Path): Folder for the PNGs.
         prefix (str): Filename prefix.
         title (str): Figure title prefix.
-        boundaries: Section boundaries to draw as vertical lines.
+        boundaries (list): Section boundaries to draw as vertical lines.
 
     Returns:
         dict: Paths of the files written (``chromagram``, ``tempogram``, ``timecourse``,

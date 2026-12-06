@@ -64,15 +64,15 @@ def transcribe_piano(y, sr: int, midi_path=None, device: str = "cpu", threads: i
     """Transcribe a piano recording to note events.
 
     Args:
-        y: Mono audio.
+        y (np.ndarray): Mono audio.
         sr (int): Its sample rate; resampled to the model's 16 kHz.
         midi_path (optional): Where to write a MIDI file of the result. Defaults to none.
         device (str): ``"cpu"`` or ``"cuda"``. Defaults to CPU, which runs at a few times real time.
         threads (int, optional): Torch threads to use. Defaults to torch's choice.
 
     Returns:
-        pandas.DataFrame: One row per note with ``onset_s``, ``offset_s``, ``midi`` and
-        ``velocity`` (0–127), sorted by onset. Empty when nothing was heard.
+        notes (pandas.DataFrame): One row per note with ``onset_s``, ``offset_s``, ``midi`` and
+            ``velocity`` (0–127), sorted by onset. Empty when nothing was heard.
     """
     import pandas as pd
     import librosa
@@ -97,7 +97,7 @@ def notes_per_second(notes, duration_s: float, bin_s: float = 1.0) -> dict:
     """Fold note events onto a per-bin clock.
 
     Args:
-        notes: The table from :func:`transcribe_piano` (or any with ``onset_s``, ``midi``,
+        notes (pandas.DataFrame): The table from :func:`transcribe_piano` (or any with ``onset_s``, ``midi``,
             ``velocity``).
         duration_s (float): Length of the recording.
         bin_s (float): Bin width in seconds. Defaults to 1.0.

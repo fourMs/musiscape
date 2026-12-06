@@ -31,12 +31,13 @@ def instrument_foreground(y, sr: int, hop: int = 512, pitched_band=(180.0, 4000.
     """Per-second proxies for pitched, low and noise-like foreground.
 
     Args:
-        y: Mono audio.
+        y (np.ndarray): Mono audio.
         sr (int): Sample rate.
         hop (int): Hop for the frame analysis. Defaults to 512.
         pitched_band (tuple): Frequency band, Hz, of the harmonic energy behind ``pitched``.
         low_hz (float): Upper edge of the ``low`` band. Defaults to 180 Hz.
-        fmin, fmax (float): Pitch-tracker range in Hz. Defaults to 150–3000 Hz.
+        fmin (float): Lower edge of the pitch-tracker range. Defaults to 150 Hz.
+        fmax (float): Upper edge of the pitch-tracker range. Defaults to 3000 Hz.
 
     Returns:
         dict: ``t`` (bin centres in seconds), ``pitched``, ``low``, ``noise`` (each scaled 0–1 by
