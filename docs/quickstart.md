@@ -2,7 +2,7 @@
 
 ## A first run with the bundled examples
 
-The commands on this page point at `~/Music/my-collection`, a folder that may not exist.
+The commands below point at `~/Music/my-collection`, a folder that may not exist.
 This builds a stand-in:
 
 ```python
