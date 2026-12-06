@@ -1,5 +1,8 @@
 # Collections & tracks
 
+Every analysis in musiscape starts from a collection: a folder of audio files in which each
+subfolder is an album.
+
 `open_collection(root)` scans a folder tree: every directory that directly
 contains audio becomes an `Album` (named by its path relative to the root;
 files sitting in the root itself form the album `"."`), and every audio file
@@ -9,6 +12,14 @@ a `Track` named by its stem.
 coll = musiscape.open_collection("~/Music/my-collection")
 coll.album_names        # ["ebb tide", "inta", ...]
 coll.tracks             # flat list across albums
+```
+
+Without a collection at hand, `musiscape.examples.demo_collection` writes a synthetic one of two
+albums with three tracks each:
+
+```python
+root = musiscape.examples.demo_collection("/tmp/demo")
+musiscape.open_collection(root).album_names    # ['drone album', 'plucked album']
 ```
 
 The scan is tag-free by design: album membership comes from folders, titles

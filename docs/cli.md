@@ -72,6 +72,8 @@ analysis windows that agreed on them, then one page of figures per track. Nothin
 whether a track has a pulse. [Concerts & long recordings](guide/concerts.md) explains why no measure
 tried could answer that question.
 
+![Tempogram of a synthetic track that speeds up from 100 to 130 BPM, as the figures verb draws it, with time in m:ss and a logarithmic tempo axis in BPM.](img/tempogram.png)
+
 ## The sonic thumbnail
 
 `sonic` is the one verb with no visual output. It picks up to three segments from a track by the

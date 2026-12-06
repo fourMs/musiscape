@@ -30,7 +30,8 @@ built-in microphone:
 | applause, talk, room | −27 to −40 dB | 0.02 to 0.07 |
 
 The two form distinct modes, so the threshold between them comes from the recording's own
-distribution, by Otsu's method on log-flatness, and not from a fixed number. The ratio survives a
+distribution, by Otsu's method on log-flatness (Otsu's method picks the cut that best separates a
+histogram into two groups), and not from a fixed number. The ratio survives a
 change of room and microphone, but the absolute values do not.
 
 Otsu returns a threshold for any distribution, including one with a single mode, so the flatness
@@ -42,6 +43,8 @@ many frames at one value and a centre-valued cut would divide the spike.
 
 A level floor, set relative to the recording's own loud frames, drops silence and distant room tone
 underneath all of this.
+
+![Histogram of per-second log spectral flatness for a synthetic concert, with the songs in a tonal mode on the left, applause, talk and room tone in a flat mode on the right, and the Otsu threshold between them.](../img/concert_flatness.png)
 
 ## Turning a mask into songs
 
@@ -137,6 +140,8 @@ These thresholds were calibrated on one 53-minute concert recorded to a camera's
 microphone. The measurements behind them are in the source, and they are module constants so they
 can be moved.
 
+![The timeline that segment draws for a synthetic concert: three songs in blue, applause in orange after each, a spoken introduction in green and quiet gaps in grey, as a waveform coloured by label.](../img/concert_timeline.png)
+
 ## Handing the rest to a soundscape toolbox
 
 What happens between the songs is a soundscape question, and
@@ -198,6 +203,8 @@ songs it sits between. For this reason `segment` separates music from applause b
 For a single track, read the tempogram. `musiscape figures --width 1920` draws it with a labelled
 BPM axis, where a bright band holding level across the width is a steady tempo and one that bends is
 a band speeding up or slowing down.
+
+![Tempogram of a synthetic track that speeds up from 100 to 130 BPM, drawn by musiscape figures: the bright band rises across the width, with fainter bands at half and a third of the tempo.](../img/tempogram.png)
 
 
 ## Segmenting from AudioSet tags (`--method panns`)

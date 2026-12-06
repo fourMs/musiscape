@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 ## [Unreleased]
 
 ### Changed
+- Documentation: figures for the concert flatness split, the concert timeline, the tempogram and the time-course, drawn on seeded synthetic audio by `scripts/generate_doc_figures.py`; opening examples on the collections and features pages; docstring types so `mkdocs build --strict` passes.
 - Tested on Python 3.13 and 3.14 as well as 3.10 and 3.12; the suite passes on 3.14 (2026-12-06).
 - `setlist.align_setlist` tells names from ordinary words. A title of three or more capitalised
   words is a sentence and matches only as a phrase ("Machine Synchresis", never "Machine" or

@@ -5,7 +5,7 @@ no songs to find: a long improvisation, a concert of one continuous piece, a ses
 question is *when the music moves, and in what*. A whole-track key
 or tempo says nothing useful about such material. A per-second view does.
 
-## `music_timecourse`
+## Following a recording second by second: `music_timecourse`
 
 ```python
 import musiscape as ms
@@ -24,21 +24,21 @@ computed:
 
 | key | what it is |
 |---|---|
-| `chroma` (12 × n) | chroma of the harmonic component (HPSS first), normalised per second |
+| `chroma` (12 × n) | chroma (energy per pitch class) of the harmonic component, after harmonic–percussive separation (HPSS), normalised per second |
 | `chroma_entropy`, `tonal_clarity` | harmonic complexity, and how far one pitch class stands out |
 | `keys` | windowed key by correlation with the Krumhansl–Kessler profiles: `(t, name, r)` |
 | `hcdf` | harmonic change, the tonnetz distance between consecutive seconds |
-| `tempogram`, `tempi`, `local_tempo`, `pulse_clarity` | onset-strength autocorrelation, its argmax, and its peak-to-mean ratio |
+| `tempogram`, `tempi`, `local_tempo`, `pulse_clarity` | onset-strength autocorrelation (how strongly the attacks repeat at each tempo), its argmax, and its peak-to-mean ratio |
 | `tempo_windows` | beat-tracked tempo per 30 s window |
 | `mfcc`, `centroid`, `flatness`, `harmonic_ratio` | timbre |
 | `register_midi`, `register_spread` | energy-weighted pitch of the harmonic constant-Q spectrum, and its spread |
-| `timbre_novelty` | Foote novelty on the MFCC self-similarity |
+| `timbre_novelty` | Foote novelty (a peak where the sound changes character) on the MFCC self-similarity |
 
 Read `pulse_clarity` before reading `local_tempo`. On non-metric music the tempogram is diffuse
 and the argmax reports the absence of a pulse, not a pulse. A key that changes every window is a statement about the music (modal, wandering), not
 a failure of the estimate.
 
-## Sections and figures
+## Summarising sections and drawing the time-course
 
 ```python
 rows = ms.timecourse.section_summary(tc, boundaries=[102, 294, 478])   # seconds
@@ -54,6 +54,8 @@ tempogram without axes) for a scrollable page that lays music beside motion.
 
 From the command line, `musiscape timecourse <folder-of-recordings>` does all of this for every
 file.
+
+![The five-panel time-course of a synthetic piece in three 60-second sections (C major plucks, a low F-sharp minor drone, a bright A major passage): level, register, brightness, timbre and change, with the section boundaries as vertical lines.](../img/timecourse.png)
 
 ## What is in front: `instrument_foreground`
 

@@ -1,5 +1,19 @@
 # Features, corpus statistics & categories
 
+musiscape describes every track with a small set of named measurements, then compares tracks and
+albums through them. These are the numbers behind the album table, the fingerprints, the landscape
+and the categories that `musiscape report` writes. On the bundled synthetic collection:
+
+```python
+import musiscape as ms
+from musiscape import features, corpus, categorize
+
+coll = ms.open_collection(ms.examples.demo_collection("/tmp/demo"))
+f = features.load_features(features.extract_collection(coll, "/tmp/demo/analysis"))
+corpus.album_stats(f)
+categorize.cluster(f)
+```
+
 ## Per-track features
 
 `features.extract_collection` computes an interpretable descriptor set per
@@ -62,6 +76,8 @@ one instrument and one mood scores high, while an eclectic album scores near
 zero. `tonal_spread` answers a question with no linear equivalent, since key
 centres have no meaningful mean: a repertoire in neighbouring keys scores R
 near 1, and one that wanders the whole circle near 0.
+
+![PCA landscape of a synthetic demo collection: each track a dot coloured by album, with the drones, arpeggios and strums in three separate groups.](../img/landscape.png)
 
 ## Categories
 
