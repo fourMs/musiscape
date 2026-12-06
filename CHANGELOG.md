@@ -276,6 +276,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
   one the other way. MGT owns pixels, ambiscape owns samples, micromotion owns bodies, musiscape
   owns music, and each crossing is one small module that says so.
 
+### Archived
+- Deposited by hand on Zenodo on 2026-08-15 under concept DOI 10.5281/zenodo.21948999 (version DOI
+  10.5281/zenodo.21949000). That concept is frozen at 0.5.0; every later release is under concept
+  DOI 10.5281/zenodo.21964192.
+
 
 ## [Unreleased]
 

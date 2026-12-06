@@ -5,8 +5,9 @@ pip install musiscape
 ```
 
 This pulls in the scientific stack (numpy, scipy, librosa, soundfile,
-matplotlib) and [ambiscape](https://github.com/fourMs/ambiscape), whose
-`music` module provides the circular statistics and Schaeffer proxies.
+matplotlib) and [micromotion](https://github.com/fourMs/micromotion), which
+provides the circular statistics. The Schaeffer proxies live in musiscape's
+own `music` module.
 
 MP3 decoding uses librosa's backends. On Linux, install `ffmpeg`
 system-wide for the widest codec coverage. WAV, FLAC and OGG work
@@ -15,7 +16,9 @@ out of the box via libsndfile.
 Optional extras:
 
 ```bash
-pip install "musiscape[tags]"    # mutagen, for metadata-tag support (planned)
+pip install "musiscape[tags]"        # mutagen, for metadata-tag support (planned)
+pip install "musiscape[transcribe]"  # piano_transcription_inference, for piano transcription
+pip install "musiscape[tagging]"     # ambiscape[ml], for concert segmentation with PANNs
 ```
 
 ## Development install

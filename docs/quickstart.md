@@ -1,6 +1,6 @@
 # Quickstart
 
-## Run something now, with no music of your own
+## A first run with the bundled examples
 
 The commands on this page point at `~/Music/my-collection`, a folder that may not exist.
 This builds a stand-in:
@@ -8,7 +8,7 @@ This builds a stand-in:
 ```python
 import musiscape as ms
 
-root = ms.examples.demo_collection("/tmp/demo")   # two albums, three tracks each
+root = ms.examples.demo_collection("/tmp/demo")   # 2 albums, 3 tracks each
 ```
 
 ```bash

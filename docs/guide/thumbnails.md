@@ -2,7 +2,7 @@
 
 A track becomes one card: a main representation, a title bar (track,
 album, duration, key · bpm when a `features.json` exists), and a waveform
-strip. There are seventeen styles, chosen with `--style`, and albums also get
+strip. There are 17 styles, chosen with `--style`, and albums also get
 contact sheets. All examples below are rendered from a small synthetic
 demo collection (arpeggios, drones, strummed chords).
 

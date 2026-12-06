@@ -65,7 +65,7 @@ concert the count is nine at 8 s and eight anywhere from 10 to 15, which is why 
 Files are read in name order, which is playing order, since cameras number sequentially. A span that
 runs to the end of one file and resumes at the start of the next is one song, because the camera
 split at a size limit and not at a musical boundary. That join is applied before the
-minimum-length test, so a song cut ten seconds before its end survives as a song and is not
+minimum-length test, so a song cut 10 s before its end survives as a song and is not
 discarded as a fragment. Its clip holds both halves, back to back.
 
 Times are reported on a concert clock that runs from the start of the first file and treats the
@@ -172,7 +172,7 @@ video up would change what all the other verbs see.
 ## Reading a concert's key and tempo
 
 The two gates described in [Features](analysis.md) need care here. Both are
-computed on whole-song statistics, and a four-minute live take is the case they were not calibrated
+computed on whole-song statistics, and a 4-minute live take is the case they were not calibrated
 on.
 
 `pulse_R` folds a whole song at one global period. A live band drifts, so the resultant collapses

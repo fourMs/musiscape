@@ -23,7 +23,7 @@ exist.
 | `report` | runs the analysis end to end and writes the summary page | `README.md` in the output folder, with the figures beside it |
 | `thumbnails` | one visual thumbnail per track | an image per track |
 | `poster` | a single sheet of the whole collection | one image |
-| `sonic` | a sonic thumbnail per track: about twelve seconds of audio summarising it | an audio file per track |
+| `sonic` | a sonic thumbnail per track: about 12 s of audio summarising it | an audio file per track |
 | `segment` | finds the songs in a continuous concert recording, video included, labels every second of it (by spectral flatness, or by AudioSet tags with `--method panns`), optionally aligns them to a setlist, and exports the non-music spans for a soundscape toolbox | `songs.json`, `regions.json`, `timeline.png`, `setlist.json`, one audio file per song under `songs/`, and the rest under `other/` |
 | `figures` | labelled chromagram and tempogram per track, the readable counterpart to the thumbnail cards | two PNGs per track under `figures/` |
 | `pdf` | summary table of every track's estimates, then a page of figures per track | `report.pdf` |

@@ -43,7 +43,7 @@ categories, and the corpus extremes.
 | `landscape` | PCA similarity map and album-affinity matrix |
 | `categorize` | k-means categories with named signatures |
 | `report` | everything above, gathered into `analysis/README.md` |
-| `thumbnails` | one visual card per track (`--style`, seventeen styles) |
+| `thumbnails` | one visual card per track (`--style`, 17 styles) |
 | `poster` | the whole collection as one image (`--style vinyl` for discs) |
 | `sonic` | a ~12-second audio summary per track, plus album medleys |
 | `segment` | finds the songs in a concert recording, labels every second of it, and writes one file per song |
@@ -72,14 +72,14 @@ per track, and `-k` fixes the number of categories.
 The toolbox is meant for quick visualisations and overviews. Combine it
 with listening.
 
-## What you can reuse
+## Reusable parts
 
 Parts of the toolbox that work on their own:
 
 - the concert segmenter, which finds the songs inside a long recording, audio or video, and writes one file per song
 - the per-track feature extractor and its `features.json` cache, which any collection-level analysis can read
 - the album fingerprint bars and the PCA similarity landscape, as functions on a feature table
-- the thumbnail and poster renderers, seventeen card styles and two poster modes, for any set of audio files
+- the thumbnail and poster renderers, 17 card styles and two poster modes, for any set of audio files
 - the PDF report builder, a summary table and a page of figures per track
 
 ## What it does not do
@@ -92,7 +92,7 @@ Four packages from the [fourMs lab](https://github.com/fourMs) at the
 University of Oslo, released separately on PyPI. The choice of package
 follows from the data in hand:
 
-| you have | use | it gives you |
+| data in hand | package | output |
 |---|---|---|
 | a folder of music, or a concert recording | musiscape (this one) | many tracks and albums compared at a glance |
 | a motion time series from a body — optical markers, an accelerometer, a respiration belt, a force plate | [micromotion](https://github.com/fourMs/micromotion) | quantity of motion, posture, balance, and the band conventions the others follow |
@@ -106,10 +106,10 @@ pulse clarity, fifths-circle centres and the Rayleigh test from there. A test
 in every package checks its numbers against the owner's and fails if they
 diverge.
 
-musiscape requires micromotion, which `pip` installs with it, and needs no
-other sibling. Both musiscape and ambiscape read audio. ambiscape is about a
-PLACE and its sonic ambience, musiscape about a COLLECTION of music. A release
-of either from before 2026-08-12 may still carry the other's functions.
+musiscape requires micromotion, which `pip` installs with it. ambiscape is
+optional and comes with the `tagging` extra, which segments concerts with the
+PANNs sound-event tagger. Both musiscape and ambiscape read audio. ambiscape is
+about a PLACE and its sonic ambience, musiscape about a COLLECTION of music.
 
 ## Licence and credit
 
@@ -128,6 +128,6 @@ Cite the concept DOI, which always resolves to the newest version:
 Where the exact behaviour matters, add the version used. Every release has its own DOI, listed
 on the [Zenodo record](https://doi.org/10.5281/zenodo.21964192).
 
-An older concept DOI, https://doi.org/10.5281/zenodo.21948999, is frozen at 0.5.0. It comes from a hand deposit made on 2026-08-15, and every later release is under the DOI above. Zenodo cannot merge two concepts, so both records exist and only one of them advances. Cite the DOI above.
+An older concept DOI, https://doi.org/10.5281/zenodo.21948999, is frozen at 0.5.0, and later releases are under the DOI above. Zenodo cannot merge two concepts, so both records exist and only one of them advances. Cite the DOI above.
 
 `CITATION.cff` in this repository carries the same information in machine-readable form.

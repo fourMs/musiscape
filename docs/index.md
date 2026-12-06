@@ -14,8 +14,9 @@ tools apply to a live set. Every number it reports carries a musical name.
 
 musiscape is a sibling of [ambiscape](https://github.com/fourMs/ambiscape)
 (soundscapes) and [micromotion](https://github.com/fourMs/micromotion)
-(human micromotion). The three run separately, and musiscape needs neither
-installed.
+(human micromotion). musiscape requires micromotion, which `pip` installs
+with it. ambiscape is optional and comes with the `tagging` extra, which
+segments concerts with the PANNs sound-event tagger.
 
 Where a measure appears in more than one toolbox it has one owner and one
 implementation, so combining them or moving between them gives the same
@@ -32,7 +33,7 @@ TARTYP and TARSOM proxies live here, in `musiscape.music`.
   features, plus an album-affinity matrix and internal-consistency scores.
 - Categories: k-means clusters that describe themselves through signed
   feature z-scores ("sparse, dark, drone-like", not "cluster 3").
-- Thumbnails: seventeen per-track visual card styles, from spectrograms
+- Thumbnails: 17 per-track visual card styles, from spectrograms
   through Freesound-style waveforms, tonality vinyl discs, Sapp keyscapes
   and Shape-of-Song arcs, to Schaefferian TARTYP timelines and TARSOM
   morphology roses. See the [gallery](guide/thumbnails.md).
