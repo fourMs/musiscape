@@ -24,11 +24,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 
 ## [Unreleased]
 
+### Added
+- `examples.demo_concert` and `examples.demo_piece` write a seeded synthetic concert (365 s, three songs) and a synthetic piece (180 s, three sections) to a given or temporary folder. The concert and time-course guides and wiki pages run on them, and `scripts/generate_doc_figures.py` draws from the same functions.
+
 ### Fixed
+- `figures.fingerprints` keeps at most four ticks per axis and writes small values in powers of ten, so the inharmonic-texture labels no longer run into each other.
 - `timecourse_figures` smooths each curve as a mean over the points present, so the level, register, brightness and harmonic share no longer bend towards zero in the first and last 7 s of a recording.
 
 ### Changed
 - Documentation: figures for the concert flatness split, the concert timeline, the tempogram and the time-course, drawn on seeded synthetic audio by `scripts/generate_doc_figures.py`; opening examples on the collections and features pages; docstring types so `mkdocs build --strict` passes.
+- Documentation: `fingerprints.png`, `landscape.png` and `affinity.png` drawn by `scripts/generate_doc_figures.py` on `examples.demo_collection`, as `musiscape fingerprint` and `musiscape landscape` draw them.
 - Tested on Python 3.13 and 3.14 as well as 3.10 and 3.12; the suite passes on 3.14 (2026-12-06).
 - `setlist.align_setlist` tells names from ordinary words. A title of three or more capitalised
   words is a sentence and matches only as a phrase ("Machine Synchresis", never "Machine" or

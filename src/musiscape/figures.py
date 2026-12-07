@@ -58,6 +58,10 @@ def fingerprints(stats: dict, out_path: str | Path, title: str = ""):
                 color=[colors[a] for a in names], height=0.62)
         ax.set_yticks(range(len(names))[::-1], names, fontsize=8)
         ax.set_title(label, fontsize=9, loc="left", color=INK)
+        # Small means (inharmonic texture is about 1e-4) otherwise print as long decimals
+        # that run into each other along the axis.
+        ax.xaxis.set_major_locator(plt.MaxNLocator(4))
+        ax.ticklabel_format(axis="x", style="sci", scilimits=(-3, 4))
         _style(ax)
     for ax in np.ravel(axes)[n:]:
         ax.axis("off")

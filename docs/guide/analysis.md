@@ -77,7 +77,7 @@ zero. `tonal_spread` answers a question with no linear equivalent, since key
 centres have no meaningful mean: a repertoire in neighbouring keys scores R
 near 1, and one that wanders the whole circle near 0.
 
-![PCA landscape of a synthetic demo collection: each track a dot coloured by album, with the drones, arpeggios and strums in three separate groups.](../img/landscape.png)
+![PCA landscape of the synthetic demo collection: each track a dot coloured by album, the three drones and the three plucked tracks in two groups at opposite ends of the first component.](../img/landscape.png)
 
 ## Categories
 

@@ -52,8 +52,8 @@ only the first S seconds per track, and `-k` fixes the number of categories
 `report` produces a per-collection `README.md` with an album table,
 overview figures, self-explaining categories, and the corpus extremes:
 
-![landscape](img/landscape.png)
-![affinity](img/affinity.png)
+![PCA landscape of the synthetic demo collection: the drone album and the plucked album in two groups at opposite ends of the first component.](img/landscape.png)
+![Album affinity of the synthetic demo collection: each album similar to itself on the diagonal and dissimilar to the other off it.](img/affinity.png)
 
 ## In Python
 
