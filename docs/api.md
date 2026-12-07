@@ -4,6 +4,10 @@
 
 ::: musiscape.io
 
+## Synthetic examples
+
+::: musiscape.examples
+
 ## Concerts & long recordings
 
 ::: musiscape.concert

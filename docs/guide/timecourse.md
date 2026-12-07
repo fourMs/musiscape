@@ -7,11 +7,16 @@ or tempo says nothing useful about such material. A per-second view does.
 
 ## Following a recording second by second: `music_timecourse`
 
+`musiscape.examples.demo_piece` writes a synthetic piece to try this on: 180 s in three sections
+of 60 s (C major plucks at 100 BPM, a low F-sharp minor drone, a bright A major passage at
+140 BPM). It is the recording the figure below is drawn from.
+
 ```python
 import musiscape as ms
 from musiscape.io import load_recording
 
-y, sr = load_recording("concert.wav", sr=22050)
+wav = ms.examples.demo_piece("/tmp/piece")     # /tmp/piece/synthetic-piece.wav
+y, sr = load_recording(wav, sr=22050)
 tc = ms.music_timecourse(y, sr)        # or ms.timecourse.music_timecourse
 tc["t"]                                # one row per second
 tc["keys"]                             # [(t, "C minor", 0.71), ...] per 30 s window
@@ -41,9 +46,9 @@ a failure of the estimate.
 ## Summarising sections and drawing the time-course
 
 ```python
-rows = ms.timecourse.section_summary(tc, boundaries=[102, 294, 478])   # seconds
-paths = ms.timecourse.timecourse_figures(tc, "analysis", prefix="concert_", title="Concert",
-                                         boundaries=[102, 294, 478])
+rows = ms.timecourse.section_summary(tc, boundaries=[60, 120])   # seconds
+paths = ms.timecourse.timecourse_figures(tc, "/tmp/piece/analysis", prefix="piece_",
+                                         title="Piece", boundaries=[60, 120])
 ```
 
 `section_summary` folds the time-course into one row per section: key and its correlation,
@@ -53,7 +58,7 @@ tempogram with the windowed tempo, a five-panel time-course, and two *raw strips
 tempogram without axes) for a scrollable page that lays music beside motion.
 
 From the command line, `musiscape timecourse <folder-of-recordings>` does all of this for every
-file.
+file in a folder: `musiscape timecourse /tmp/piece` for the demo piece.
 
 ![The five-panel time-course of a synthetic piece in three 60-second sections (C major plucks, a low F-sharp minor drone, a bright A major passage): level, register, brightness, timbre and change, with the section boundaries as vertical lines.](../img/timecourse.png)
 

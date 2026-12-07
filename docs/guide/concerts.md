@@ -7,9 +7,19 @@ at a size limit partway through the evening.
 Analysed as it arrives, such a recording averages a whole evening into a single key and a single
 tempo, and neither describes any song. `segment` finds the songs inside it first.
 
+`musiscape.examples.demo_concert` writes a synthetic concert to try this on: one WAV file of
+365 s with three songs, applause after each, a spoken introduction and room tone. It is the
+recording the figures on this page are drawn from.
+
+```python
+import musiscape as ms
+
+ms.examples.demo_concert("/tmp/concert")      # /tmp/concert/synthetic-concert.wav
 ```
-musiscape segment ~/video/concert -o ~/video/concert/analysis
-musiscape report  ~/video/concert/analysis/songs
+
+```
+musiscape segment /tmp/concert -o /tmp/concert/analysis
+musiscape report  /tmp/concert/analysis/songs
 ```
 
 The first command writes one audio file per song plus a manifest. The second treats that folder as
@@ -150,8 +160,8 @@ boundary and do not import one another, so `segment` writes every non-music span
 folder that `ambiscape analyze` reads as one session:
 
 ```
-musiscape segment  ~/video/concert -o ~/video/concert/analysis
-ambiscape analyze  ~/video/concert/analysis/other
+musiscape segment  /tmp/concert -o /tmp/concert/analysis
+ambiscape analyze  /tmp/concert/analysis/other
 ```
 
 The files are FLAC, which is lossless, about half the size of WAV, and read natively on both sides.
@@ -219,8 +229,9 @@ where the sound begins. In Python:
 ```python
 from musiscape import concert, tagging
 from musiscape.io import load_recording
-y, sr = load_recording("concert.mp4")
-songs = concert.find_songs(["concert.mp4"])
+wav = "/tmp/concert/synthetic-concert.wav"
+y, sr = load_recording(wav)
+songs = concert.find_songs([wav])
 res = tagging.segment_concert(y, sr, songs=songs, device="auto")
 res["spans"]          # music / applause / voices / quiet / other, contiguous
 ```
@@ -229,7 +240,14 @@ res["spans"]          # music / applause / voices / quiet / other, contiguous
 
 `musiscape segment FOLDER --setlist kjoreplan.docx` reads the running order
 (JSON list, or the first table of a `.docx` with Nr. / Innslag / Låt /
-Medvirkende columns) and writes `setlist.json`. With only the audio the match is
+Medvirkende columns) and writes `setlist.json`. On the demo concert, with a
+running order of three acts:
+
+```
+echo '[{"nr": "1", "act": "Opening"}, {"nr": "2", "act": "Ballad"}, {"nr": "3", "act": "Finale"}]' > /tmp/running-order.json
+musiscape segment /tmp/concert -o /tmp/concert/analysis --setlist /tmp/running-order.json
+```
+ With only the audio the match is
 by running order. Give `musiscape.setlist.align_setlist` the transcribed
 introduction before each piece (`{"id": ..., "intro": text}`) and it matches the
 names the host says, ignores the ones the host thanks, and reports the acts that
