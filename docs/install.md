@@ -17,7 +17,7 @@ Optional extras:
 
 ```bash
 pip install "musiscape[tags]"        # mutagen, for metadata-tag support (planned)
-pip install "musiscape[transcribe]"  # piano_transcription_inference, for piano transcription
+pip install "musiscape[transcribe]"  # piano_transcription_inference and torch, for piano transcription
 pip install "musiscape[tagging]"     # ambiscape[ml], for concert segmentation with PANNs
 ```
 

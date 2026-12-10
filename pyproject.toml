@@ -25,7 +25,7 @@ dependencies = [
 
 [project.optional-dependencies]
 tags = ["mutagen>=1.46"]
-transcribe = ["piano_transcription_inference>=0.0.5"]
+transcribe = ["piano_transcription_inference>=0.0.5", "torch"]  # the package imports torch without declaring it
 tagging = ["ambiscape[ml]>=0.50"]
 
 [project.scripts]

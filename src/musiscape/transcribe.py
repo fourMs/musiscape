@@ -55,7 +55,7 @@ def _require():
     except ImportError as e:  # pragma: no cover - exercised only without the extra
         raise ImportError(
             "piano transcription needs the optional package: pip install \"musiscape[transcribe]\" "
-            "(piano_transcription_inference, which brings torch); the model checkpoint is downloaded "
+            "(piano_transcription_inference and torch); the model checkpoint is downloaded "
             "on first use.") from e
     return PianoTranscription, sample_rate
 

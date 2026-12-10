@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 
 ## [Unreleased]
 
+### Fixed
+- The `transcribe` extra installs torch, which `piano_transcription_inference` imports without declaring it; without it the extra installed and transcription failed on import (2026-12-10).
+
 ### Added
 - `examples.demo_concert` and `examples.demo_piece` write a seeded synthetic concert (365 s, three songs) and a synthetic piece (180 s, three sections) to a given or temporary folder. The concert and time-course guides and wiki pages run on them, and `scripts/generate_doc_figures.py` draws from the same functions.
 
