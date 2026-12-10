@@ -16,7 +16,7 @@ exist.
 | verb | what it does | what it writes |
 |---|---|---|
 | `probe` | lists albums and their tracks, reading no audio | nothing, prints to the terminal |
-| `extract` | computes per-track features | `features.json` |
+| `extract` | computes per-track features; resumes after an interruption | `features.json` (`features.partial.jsonl` while it runs) |
 | `fingerprint` | per-album profile bars from those features | `fingerprints.png`, `album_stats.json` |
 | `landscape` | PCA map of the collection plus an affinity matrix | `landscape.png`, `affinity.png` |
 | `categorize` | k-means over the features, with a named signature per category | `categories.json`, and the signatures to the terminal |

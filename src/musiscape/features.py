@@ -9,7 +9,12 @@ object profile. The set is deliberately small enough to explain; it does
 not compete with embedding models on raw similarity.
 
 ``extract_collection`` caches to ``features.json`` in the output folder and
-runs tracks in parallel; delete the file to force re-extraction.
+runs tracks in parallel; delete the file to force re-extraction. It can be
+interrupted: every finished track is appended to ``features.partial.jsonl``
+in the same folder at once, and a rerun skips the tracks found there, so a
+stopped run, a killed process or a drive that drops off the bus costs only the
+tracks in flight. ``features.json`` is written whole at the end, and the
+partial file is then removed.
 
 Two descriptors answer even when there is nothing to answer, and both must be
 gated before use. This matters whenever the input is not a music
@@ -200,7 +205,7 @@ def _work(job: tuple) -> dict | None:
         return None
 
 
-def _run_pool(indexed_jobs: list, workers: int, fn=_work) -> dict:
+def _run_pool(indexed_jobs: list, workers: int, fn=_work, on_result=None) -> dict:
     """Run jobs in a process pool; return ``{index: result}`` for those done.
 
     A worker killed by the operating system does not raise an exception in
@@ -213,6 +218,10 @@ def _run_pool(indexed_jobs: list, workers: int, fn=_work) -> dict:
     The case seen in practice is an out-of-memory kill on a very long
     track: analysing three quarters of an hour of audio costs several
     gigabytes in one worker, and the kernel takes the process.
+
+    ``on_result(index, result)`` is called as each job finishes, so the
+    caller can save it at once; when it returns False the pool stops and the
+    jobs not yet started are cancelled.
     """
     from concurrent.futures import ProcessPoolExecutor, as_completed
     from concurrent.futures.process import BrokenProcessPool
@@ -231,6 +240,9 @@ def _run_pool(indexed_jobs: list, workers: int, fn=_work) -> dict:
                     continue
                 if r:
                     done[futs[f]] = r
+                    if on_result is not None and on_result(futs[f], r) is False:
+                        ex.shutdown(wait=False, cancel_futures=True)
+                        break
     except BrokenProcessPool:
         pass                          # shutdown of a broken pool
     return done
@@ -252,11 +264,27 @@ def _run_isolated(job: tuple, fn=_work) -> dict | None:
         return None
 
 
+def _job_key(job: tuple) -> str:
+    """A track's key in the checkpoint: path, size and modification time, and
+    the analysis settings, so a changed file or setting is extracted again."""
+    path, _album, sr, duration = job[:4]
+    st = Path(path).stat()
+    return f"{path}|{st.st_size}|{st.st_mtime_ns}|{sr}|{duration}"
+
+
 def extract_collection(coll: Collection, out_dir: str | Path,
                        sr: int = 22050, duration: float | None = None,
                        workers: int = 4, force: bool = False,
                        retry_cap_s: float | None = 600.0) -> Path:
-    """Extract every track (parallel, cached) → ``<out_dir>/features.json``.
+    """Extract every track (parallel, cached, resumable) → ``<out_dir>/features.json``.
+
+    Each finished track is appended to ``<out_dir>/features.partial.jsonl``
+    and flushed to disk at once. A rerun after an interruption (Ctrl-C, a
+    killed process, a reboot, a drive that dropped off) reads that file and
+    extracts only the tracks not in it; a track whose file changed since is
+    extracted again. The run stops by itself, keeping what it has, when the
+    collection's root folder disappears. When every track is done,
+    ``features.json`` is written in one step and the partial file removed.
 
     Tracks whose worker dies without raising, an out-of-memory kill on a
     very long track being the case seen in practice, are retried one at a
@@ -267,35 +295,82 @@ def extract_collection(coll: Collection, out_dir: str | Path,
     retry at full length, which will usually be killed again.
 
     Nothing is capped on the first attempt, so ordinary collections are
-    extracted exactly as before.
+    extracted exactly as before. ``force=True`` discards both the finished
+    file and the partial one.
     """
+    import os
+
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "features.json"
-    if out.exists() and not force:
+    partial = out_dir / "features.partial.jsonl"
+    if force:
+        out.unlink(missing_ok=True)
+        partial.unlink(missing_ok=True)
+    if out.exists():
         return out
     jobs = [(str(t.path), t.album, sr, duration) for t in coll.tracks]
+    keys = [_job_key(j) for j in jobs]
 
-    if workers > 1:
-        results = _run_pool(list(enumerate(jobs)), workers)
-    else:
-        results = {i: r for i, j in enumerate(jobs) if (r := _work(j))}
+    results: dict = {}
+    if partial.exists():
+        saved = {}
+        for line in partial.read_text().splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue                      # a line cut short by the interruption
+            saved[row["key"]] = row["result"]
+        results = {i: saved[k] for i, k in enumerate(keys) if k in saved}
+        if results:
+            print(f"resuming: {len(results)} of {len(jobs)} tracks already extracted",
+                  flush=True)
 
-    missing = [(i, j) for i, j in enumerate(jobs) if i not in results]
-    if missing and workers > 1:
-        print(f"{len(missing)} track(s) did not complete; retrying "
-              f"individually" + (f", capped to {retry_cap_s:.0f}s"
-                                 if retry_cap_s else ""), flush=True)
-        for i, j in missing:
-            cap = retry_cap_s
-            if cap is not None and j[3] is not None:
-                cap = min(j[3], cap)
-            job = (j[0], j[1], j[2], cap, cap is not None)
-            if r := _run_isolated(job):
-                results[i] = r
+    root = Path(coll.root)
+    stopped = False
+    with open(partial, "a") as fh:
+        def save(i, r):
+            nonlocal stopped
+            fh.write(json.dumps({"key": keys[i], "result": r}) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+            if not root.exists():
+                stopped = True
+                return False
+            return True
 
+        todo = [(i, j) for i, j in enumerate(jobs) if i not in results]
+        if workers > 1:
+            results.update(_run_pool(todo, workers, on_result=save))
+        else:
+            for i, j in todo:
+                if (r := _work(j)):
+                    results[i] = r
+                    if save(i, r) is False:
+                        break
+
+        missing = [(i, j) for i, j in enumerate(jobs) if i not in results]
+        if missing and workers > 1 and not stopped and root.exists():
+            print(f"{len(missing)} track(s) did not complete; retrying "
+                  f"individually" + (f", capped to {retry_cap_s:.0f}s"
+                                     if retry_cap_s else ""), flush=True)
+            for i, j in missing:
+                cap = retry_cap_s
+                if cap is not None and j[3] is not None:
+                    cap = min(j[3], cap)
+                job = (j[0], j[1], j[2], cap, cap is not None)
+                if r := _run_isolated(job):
+                    results[i] = r
+                    save(i, r)
+
+    if stopped or not root.exists():
+        raise RuntimeError(f"{root} is gone; {len(results)} of {len(jobs)} tracks are "
+                           f"saved in {partial}, and a rerun continues from there")
     res = [results[i] for i in sorted(results)]
-    out.write_text(json.dumps(res, indent=1))
+    tmp = out.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(res, indent=1))
+    os.replace(tmp, out)
+    partial.unlink(missing_ok=True)
     return out
 
 

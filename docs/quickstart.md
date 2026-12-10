@@ -43,6 +43,9 @@ musiscape poster      ~/Music/my-collection    # collection barcode poster
 musiscape sonic       ~/Music/my-collection    # ~12 s audio summary per track
 ```
 
+A large collection takes hours. `extract` can be stopped at any time, by Ctrl-C, a reboot or a drive that drops off: every finished track is saved at once in `features.partial.jsonl`, and the same command run again continues where it stopped.
+
+
 Everything lands in `<collection>/analysis/` by default (`-o` overrides).
 Feature extraction is cached in `features.json`. Delete the file to
 force re-extraction. `--workers N` parallelises, `--duration S` analyses

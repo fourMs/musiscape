@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 
 ## [Unreleased]
 
+### Added
+- `extract_collection` and `musiscape extract` resume after an interruption: every finished track is appended to `features.partial.jsonl` and flushed to disk at once, a rerun extracts only the tracks not yet saved (or whose file or settings changed), and the run stops, keeping what it has, when the collection folder disappears. `features.json` is written in one step at the end (2026-12-10).
+
 ## 0.11.0 — 2026-12-10
 
 ### Fixed
