@@ -20,9 +20,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 >
 > **Resolved 2026-08-16.** micromotion 1.12.2 is on PyPI, so step 1 is done
 > and musiscape is free to ship. ambiscape still goes last.
+>
+> **For 0.11.0, ambiscape 0.50.0 goes first.** The `tagging` extra asks for
+> `ambiscape[ml]>=0.50`, which is not on PyPI until ambiscape 0.50.0 is released.
 
 
 ## [Unreleased]
+
+## 0.11.0 — 2026-12-10
 
 ### Fixed
 - The `transcribe` extra installs torch, which `piano_transcription_inference` imports without declaring it; without it the extra installed and transcription failed on import (2026-12-10).
@@ -50,8 +55,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
   gave nearly every act of every part a score of 1.0 or more and assigned 6 of 12 parts wrongly;
   the new one assigns all 12 as the chair called them. `plan_tokens(acts)` exposes the names an act
   is recognised by, and `name_score(..., cues=False)` scores without the cue bonus.
-
-## 0.11.0 — 2026-09-12
 
 ### Added
 - `musiscape.tagging`: concert segmentation from AudioSet posteriors (PANNs through
