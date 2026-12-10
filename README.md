@@ -7,6 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21964192.svg)](https://doi.org/10.5281/zenodo.21964192)
 
+![A collage of musiscape outputs: mel spectrogram, chromagram and piano-roll transcription of a piano recording, a tempogram, a self-similarity matrix, a keyscape and spiral and tonnetz views](docs/img/musiscape_readme.png)
+
 A Python toolbox for analysing large music collections and long music
 recordings.
 
