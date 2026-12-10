@@ -27,8 +27,11 @@ nearest its 120 BPM prior. White noise returns 123.05 BPM, reproducibly. On
 704 five-minute spans of domestic television audio it returned five distinct
 values in all, 93 % of them exactly 123.0, and the other four were the
 adjacent grid points, a result indistinguishable from noise. Read ``pulse_R``
-first: below about 0.1 there is no pulse for a tempo to describe, and
-``tempo_bpm`` is reporting the prior rather than the track.
+first, against ``pulse_R_null`` beside it: the R that onsets of the same
+number and strength at random times score, about 0.05 to 0.15 for a
+four-minute track. Below ``2 * pulse_R_null`` there is no steady pulse for a
+tempo to describe, and ``tempo_bpm`` may be reporting the prior rather than
+the track. Use :func:`has_pulse`.
 
 ``key`` and ``key_conf`` degrade the same way. The Krumhansl--Schmuckler
 correlation is taken against whatever chroma vector arrives, including a
@@ -105,6 +108,16 @@ def feats_2hz(y, sr):
                                      for i in range(n)])
 
 
+def has_pulse(feat: dict, factor: float = 2.0) -> bool:
+    """Whether a track's onsets lock to a steady grid: ``pulse_R`` at least
+    ``factor`` times ``pulse_R_null``. Features without a null (extracted
+    before it existed) fall back to ``pulse_R >= 0.1``."""
+    null = feat.get("pulse_R_null")
+    if null is None:
+        return feat.get("pulse_R", 0.0) >= 0.1
+    return feat.get("pulse_R", 0.0) >= factor * null
+
+
 def estimate_key(chroma_mean: np.ndarray) -> tuple[str, float]:
     """Krumhansl–Schmuckler key estimate (name, correlation)."""
     best, best_r = "C major", -2.0
@@ -174,6 +187,7 @@ def extract_track(y: np.ndarray, sr: int) -> dict:
         "key": key, "key_conf": round(key_conf, 3),
         "chroma": [round(float(c), 4) for c in chroma],
         "pulse_R": pulse.get("R", 0.0),
+        "pulse_R_null": pulse.get("R_null"),
         "pulse_bpm": pulse.get("period_bpm"),
         "tempo_bpm": round(tempo_bpm, 1),
         "key_windowed": ks["key"],

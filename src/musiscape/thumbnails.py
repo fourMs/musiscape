@@ -926,7 +926,8 @@ def notes_from_features(feats: list[dict]) -> dict:
             parts.append(f["key"])
         bpm = f.get("tempo_bpm") or f.get("pulse_bpm")
         if bpm:
-            approx = "~" if f.get("pulse_R", 0.0) < 0.1 else ""
+            from .features import has_pulse
+            approx = "" if has_pulse(f) else "~"
             parts.append(f"{approx}{bpm:.0f} bpm")
         out[(f["album"], f["track"])] = " · ".join(parts)
     return out

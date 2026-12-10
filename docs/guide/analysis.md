@@ -29,7 +29,7 @@ track (cached in `features.json`, extracted in parallel):
 | `dyn_range_db` | loud-to-quiet span within the track |
 | `chroma_entropy` | pitch-class spread |
 | `key`, `key_conf` | Krumhansl–Schmuckler estimate + correlation |
-| `pulse_R`, `pulse_bpm` | circular pulse clarity and its period |
+| `pulse_R`, `pulse_R_null`, `pulse_bpm` | circular pulse clarity, the score of onsets at random times, and the period |
 | `tempo_bpm` | perceptually-weighted tempo (what cards display) |
 | `fifths_center`, `fifths_R` | tonal centre and focus on the circle of fifths |
 | `tartyp` | duration-shares of Schaeffer object types |
@@ -60,7 +60,18 @@ for a musical name on every axis.
     `pulse_R` measures *metric lock* (circular concentration of onset
     phases, 0 = free, 1 = metronomic), while `tempo_bpm` is librosa's
     perceptually-weighted estimate targeting the felt beat. Cards display
-    the latter, `~`-prefixed when `pulse_R < 0.1`.
+    the latter, `~`-prefixed when `has_pulse()` is false.
+
+    `pulse_R` is read against `pulse_R_null`, the R that the same number of
+    onsets of the same strengths score at random times (about 0.05 to 0.15
+    for a four-minute track). `has_pulse(feat)` is true where `pulse_R` is at
+    least twice its null. A four-minute metronome scores above 0.95; on 24
+    tracks from a private CD collection, pop, dance and electronic tracks
+    scored 2 to 9 times their null, and rubato piano and free jazz about 1.
+    The period is refined within half an autocorrelation frame, without
+    which a four-minute metronome at 97.3 BPM scores 0.19, and is chosen
+    among the beat, its double, and its half, third and quarter, so that
+    eighths and sixteenths between the beats do not cancel the resultant.
 
 ## Corpus statistics
 

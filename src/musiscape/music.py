@@ -94,7 +94,51 @@ def dominant_period(onset_env, sr, hop=512, bpm_range=(40.0, 200.0)):
     return lag * hop / sr
 
 
-def pulse_clarity(y, sr, hop=512, bpm_range=(40.0, 200.0)) -> dict:
+#: Period candidates as fractions of the autocorrelation period, in order of
+#: preference: the period itself, then its double, half, third and quarter.
+#: A subdivision replaces an earlier candidate only when its R is higher by
+#: more than ``_SWITCH``, since a steady beat folded at a quarter of its
+#: period also scores 1.
+PULSE_RATIOS = (1.0, 2.0, 0.5, 1 / 3, 0.25)
+_SWITCH = 0.02
+
+
+def _fold(t, w, p0, sr, hop, bpm_range, refine, ratios=PULSE_RATIOS):
+    """Largest weighted resultant of onset phases over the period candidates.
+
+    Tries ``p0`` and its metrical relatives (``PULSE_RATIOS``), keeps the
+    best, and with ``refine`` searches within half an autocorrelation frame
+    of it, the precision the integer lag leaves. Subdivisions down to a
+    quarter of the beat are tried because folding at the beat lets onsets
+    between beats cancel the resultant: eighths fall opposite the beat.
+    """
+    from micromotion.circular import circ_mean
+    lo, hi = 60.0 / bpm_range[1], 60.0 / bpm_range[0]
+    period, R, scale = p0, -1.0, 1.0
+    for k in ratios:
+        p = p0 * k
+        if not lo / 4 <= p <= hi:
+            continue
+        r = circ_mean(2 * np.pi * (t / p % 1.0), weights=w)["R"]
+        if R < 0 or r > R + _SWITCH:
+            period, R, scale = p, r, k
+    if refine:
+        span = max(float(t[-1] - t[0]), period)
+        half = 0.6 * hop / sr * scale              # the lag is whole frames
+        step = max(period * period / (8 * span), period * 1e-5)
+        grid = np.arange(period - half, period + half + step, step)
+        grid = grid[(grid >= lo / 4) & (grid <= hi)]
+        if len(grid):
+            ph = 2 * np.pi * (t[None, :] / grid[:, None] % 1.0)
+            Rs = np.abs((w[None, :] * np.exp(1j * ph)).sum(axis=1)) / (w.sum() + 1e-12)
+            i = int(np.argmax(Rs))
+            if Rs[i] > R:
+                period, R = float(grid[i]), float(Rs[i])
+    return period, float(R)
+
+
+def pulse_clarity(y, sr, hop=512, bpm_range=(40.0, 200.0), refine: bool = True,
+                  n_null: int = 8, seed: int = 0) -> dict:
     """Metric lock of the onsets: circular concentration of onset phases.
 
     Onsets are folded at the dominant period and their strength-weighted
@@ -102,8 +146,26 @@ def pulse_clarity(y, sr, hop=512, bpm_range=(40.0, 200.0)) -> dict:
     Works where a beat tracker's BPM is meaningless (rubato, drones); the
     single global period means slow tempo drift also reads as low R, so
     treat R as "lock to one steady grid", not "has any pulse at all".
+
+    The autocorrelation lag is a whole number of frames, so the period it
+    gives is off by up to half a frame: a median 0.9 % on click tracks,
+    more at fast tempi. Folded over a four-minute track that error turns the
+    phase round and cancels R even for a metronome (0.31 at 120 BPM). With
+    ``refine`` (default) the period is searched within half a frame of the
+    lag for the largest R. The period is chosen among the lag, its double
+    and its half, third and quarter (``PULSE_RATIOS``), so ``period_bpm`` is
+    often the tatum rather than the felt beat.
+
+    Any search for the best period also raises R where there is no pulse.
+    ``R_null`` measures how much: the median R the same procedure gives on
+    ``n_null`` surrogates with the same number of onsets, the same
+    strengths and the same span, placed at random times. (Shuffling the
+    inter-onset intervals would not do: a steady beat has equal intervals,
+    and shuffling them rebuilds the beat.) Read R against R_null: a steady
+    beat scores several times its null (``R >= 2 * R_null`` is the working
+    threshold), and R near it is what unpulsed onsets of that density score.
     """
-    from micromotion.circular import circ_mean, rayleigh_from_R
+    from micromotion.circular import rayleigh_from_R
     librosa = _require_librosa()
     env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
     p0 = dominant_period(env, sr, hop, bpm_range)
@@ -112,20 +174,19 @@ def pulse_clarity(y, sr, hop=512, bpm_range=(40.0, 200.0)) -> dict:
     fr = fr[env[fr] >= ONSET_FLOOR]
     t = librosa.frames_to_time(fr, sr=sr, hop_length=hop)
     if len(t) < 8:
-        return {"R": 0.0, "period_s": round(p0, 4),
+        return {"R": 0.0, "R_null": None, "period_s": round(p0, 4),
                 "period_bpm": round(60.0 / p0, 1), "n_onsets": int(len(t))}
     w = np.interp(t, librosa.times_like(env, sr=sr, hop_length=hop), env)
-    # The ACF peak may sit an octave off the felt pulse (folding 120 BPM
-    # onsets at a 1 s period cancels the resultant), so let R itself pick
-    # among the peak and its metrical neighbours.
-    period, R = p0, -1.0
-    for p in (p0 / 2, p0, p0 * 2):
-        if not (60.0 / bpm_range[1] <= p <= 60.0 / bpm_range[0]):
-            continue
-        r = circ_mean(2 * np.pi * (t / p % 1.0), weights=w)["R"]
-        if r > R:
-            period, R = p, r
-    return {"R": round(R, 4), "period_s": round(period, 4),
+    period, R = _fold(t, w, p0, sr, hop, bpm_range, refine)
+    null = []
+    if n_null:
+        rng = np.random.default_rng(seed)
+        for _ in range(n_null):
+            ts = np.sort(rng.uniform(t[0], t[-1], len(t)))
+            null.append(_fold(ts, rng.permutation(w), p0, sr, hop, bpm_range, refine)[1])
+    return {"R": round(R, 4),
+            "R_null": round(float(np.median(null)), 4) if null else None,
+            "period_s": round(period, 4),
             "period_bpm": round(60.0 / period, 1),
             "rayleigh_p": rayleigh_from_R(R, len(t)), "n_onsets": int(len(t))}
 
