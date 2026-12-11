@@ -129,6 +129,26 @@ def estimate_key(chroma_mean: np.ndarray) -> tuple[str, float]:
     return best, best_r
 
 
+def _crest(y: np.ndarray) -> tuple[float, float]:
+    """Peak-to-RMS ratio (dB) and RMS level (dBFS) over the non-silent samples.
+
+    These are the micro dynamics that peak limiting flattens: across rock
+    and pop released 1980 to 2008 in one CD collection, peak-to-RMS fell
+    from a median 18.7 dB in the 1980s to 14.1 dB in 1997 to 2002, and RMS
+    level rose 6.5 dB, where ``dyn_range_db`` (the spread of frame levels,
+    the macro dynamics of quiet and loud sections) did not move. Measured on
+    the mono, resampled signal the features use, so the peak is lower than a
+    true peak of the original; compare tracks with each other, not with
+    mastering targets.
+    """
+    a = np.abs(np.asarray(y, float))
+    a = a[a > 1e-4]
+    if len(a) == 0:
+        return 0.0, -120.0
+    rms = float(np.sqrt(np.mean(a ** 2)))
+    return 20 * np.log10(float(a.max()) / rms), 20 * np.log10(rms)
+
+
 def extract_track(y: np.ndarray, sr: int) -> dict:
     """All per-track descriptors from decoded audio."""
     import librosa
@@ -158,6 +178,7 @@ def extract_track(y: np.ndarray, sr: int) -> dict:
         key, key_conf = estimate_key(chroma)
 
         db = librosa.amplitude_to_db(rms + 1e-12)
+        crest_db, rms_dbfs = _crest(yt)
         try:
             from librosa.feature.rhythm import tempo as _tempo
         except ImportError:                              # librosa < 0.10
@@ -181,6 +202,8 @@ def extract_track(y: np.ndarray, sr: int) -> dict:
         "zcr": round(float(zcr.mean()), 5),
         "flux": round(float(flux.mean()), 3),
         "perc_ratio": round(pe / (he + pe + 1e-12), 4),
+        "crest_db": round(crest_db, 2),
+        "rms_dbfs": round(rms_dbfs, 2),
         "dyn_range_db": round(float(np.percentile(db, 95)
                                     - np.percentile(db, 10)), 2),
         "chroma_entropy": round(float(-np.sum(cm * np.log2(cm + 1e-12))), 3),

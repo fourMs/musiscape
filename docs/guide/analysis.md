@@ -29,6 +29,7 @@ track (cached in `features.json`, extracted in parallel):
 | `dyn_range_db` | loud-to-quiet span within the track |
 | `chroma_entropy` | pitch-class spread |
 | `key`, `key_conf` | Krumhansl–Schmuckler estimate + correlation |
+| `crest_db`, `rms_dbfs` | peak-to-RMS ratio and RMS level: the micro dynamics that limiting flattens, where `dyn_range_db` is the spread between quiet and loud sections |
 | `pulse_R`, `pulse_R_null`, `pulse_bpm` | circular pulse clarity, the score of onsets at random times, and the period |
 | `tempo_bpm` | perceptually-weighted tempo (what cards display) |
 | `fifths_center`, `fifths_R` | tonal centre and focus on the circle of fifths |

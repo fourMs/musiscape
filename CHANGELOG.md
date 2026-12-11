@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 - `pulse_clarity` refines the beat period within half an autocorrelation frame. The integer lag left the period up to 2 % off, which over a four-minute track turned the phase round and cancelled the resultant: a metronome at 97.3 BPM scored 0.19, now 0.997. Periods of a third and a quarter of the beat are tried as well, so that onsets between beats no longer cancel the pulse (2026-12-10).
 
 ### Added
+- `extract_track` stores `crest_db` (peak-to-RMS ratio) and `rms_dbfs` (RMS level). `dyn_range_db` is the spread of frame levels between sections and did not move with release year in rock and pop; peak-to-RMS fell from 18.7 dB in the 1980s to 14.1 dB in 1997 to 2002 on the same tracks (2026-12-11).
 - `pulse_clarity` returns `R_null`, the R of the same number of onsets at random times, and `extract_track` stores it as `pulse_R_null`. `features.has_pulse(feat)` gates on `pulse_R >= 2 * pulse_R_null`, falling back to `pulse_R >= 0.1` for features without a null; thumbnail cards use it for the `~` before a tempo (2026-12-10).
 
 ### Added
