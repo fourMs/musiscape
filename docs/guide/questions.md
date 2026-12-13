@@ -83,6 +83,20 @@ claude mcp add collection -- musiscape-mcp --db /path/to/collection.duckdb
 Any client that speaks MCP can use it, including one in front of a local open model, so a
 private collection need not leave the machine.
 
+## Which model
+
+A local model keeps a private collection on the machine. Qwen 3 14B through Ollama is the
+default: it fits a 12 GB graphics card, calls the tools natively, and reasons before it answers,
+which makes it slow (tens of seconds a question) but careful. Qwen 2.5 Coder 14B is the fast
+alternative when it explores with the tools and reads the notes on its results; given only one
+query per question it ranks missing values as values. Models of 7B and below write simple counts
+well and little else. A hosted model such as Claude does best, and sees the schema, the queries
+and their results, never the audio.
+
+```bash
+ollama pull qwen3:14b
+```
+
 ## Check a model
 
 `collection.results_agree(reference, answer)` compares two query results to three significant
