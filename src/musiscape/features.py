@@ -149,6 +149,37 @@ def _crest(y: np.ndarray) -> tuple[float, float]:
     return 20 * np.log10(float(a.max()) / rms), 20 * np.log10(rms)
 
 
+def hpss_blocked(y: np.ndarray, sr: int, block_s: float = 300.0,
+                 pad_s: float = 5.0, **hpss_kw) -> tuple[np.ndarray, np.ndarray]:
+    """Harmonic and percussive signals, computed in blocks of ``block_s`` seconds.
+
+    ``librosa.effects.hpss`` holds several full-length spectrograms at once:
+    56 minutes of audio at 22050 Hz peaks near 10 GB. Each block here is split
+    with ``pad_s`` seconds of signal on either side, which is discarded, so the
+    median filters see the same neighbourhood as in a whole-signal split; a
+    signal no longer than one block gives exactly librosa's result. Block and
+    padding are whole multiples of the hop, so each block's frames fall on the
+    same grid as the whole signal's and the blocks differ from a whole-signal
+    split only near the seams. Memory is
+    bounded by the block, not the recording. ``hpss_kw`` (``margin``,
+    ``kernel_size``) go to librosa unchanged.
+    """
+    import librosa
+    hop = hpss_kw.get("hop_length", 512)            # librosa's default for n_fft=2048
+    B = max(1, int(block_s * sr) // hop) * hop      # whole frames, so every block
+    P = (int(pad_s * sr) // hop) * hop              # analyses the whole signal's frames
+    n = len(y)
+    if n <= B:
+        return librosa.effects.hpss(y, **hpss_kw)
+    h, p = np.empty_like(y), np.empty_like(y)
+    for s in range(0, n, B):
+        e = min(n, s + B)
+        a, b = max(0, s - P), min(n, e + P)
+        bh, bp = librosa.effects.hpss(y[a:b], **hpss_kw)
+        h[s:e], p[s:e] = bh[s - a:e - a], bp[s - a:e - a]
+    return h, p
+
+
 def extract_track(y: np.ndarray, sr: int) -> dict:
     """All per-track descriptors from decoded audio."""
     import librosa
@@ -169,7 +200,7 @@ def extract_track(y: np.ndarray, sr: int) -> dict:
                                            units="frames")
         onsets = peaks[flux[peaks] >= amusic.ONSET_FLOOR]
 
-        yh, yp = librosa.effects.hpss(yt)
+        yh, yp = hpss_blocked(yt, sr)
         he, pe = float(np.sum(yh ** 2)), float(np.sum(yp ** 2))
 
         chromagram = librosa.feature.chroma_cqt(y=yh, sr=sr)

@@ -46,9 +46,11 @@ def instrument_foreground(y, sr: int, hop: int = 512, pitched_band=(180.0, 4000.
     """
     import librosa
 
+    from .features import hpss_blocked
+
     y = np.asarray(y, dtype=float)
     n = int(np.ceil(len(y) / sr))
-    yh, yp = librosa.effects.hpss(y, margin=(1.0, 3.0))
+    yh, yp = hpss_blocked(y, sr, margin=(1.0, 3.0))
     S = np.abs(librosa.stft(y, n_fft=2048, hop_length=hop))
     Sh = np.abs(librosa.stft(yh, n_fft=2048, hop_length=hop))
     Sp = np.abs(librosa.stft(yp, n_fft=2048, hop_length=hop))

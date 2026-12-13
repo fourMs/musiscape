@@ -160,11 +160,50 @@ def list_recordings(root: str | Path, exclude=()) -> list[Path]:
     return found
 
 
-def load(track: Track, sr: int = 22050, duration: float | None = None):
-    """Load a track as mono float audio at ``sr`` (librosa's decoders)."""
+def load(track: Track, sr: int = 22050, duration: float | None = None,
+         long_s: float = 1200.0):
+    """Load a track as mono float audio at ``sr``.
+
+    Tracks up to ``long_s`` seconds go through librosa's decoders. Longer ones,
+    such as a DJ mix, a concert or a lecture, are decoded by ffmpeg straight
+    to mono at ``sr``: librosa decodes the whole file at its own rate and
+    channel count before resampling, which for 56 minutes of audio peaks near
+    2.5 GB, whereas ffmpeg streams and holds only the result. The two
+    resamplers differ slightly, so a track is always read the same way;
+    ``long_s=float("inf")`` keeps librosa for everything.
+    """
     import librosa
+    if duration is None and long_s != float("inf"):
+        try:
+            full = librosa.get_duration(path=str(track.path))
+        except Exception:                                  # noqa: BLE001
+            full = 0.0                                     # unknown: librosa decides
+        if full > long_s:
+            return _ffmpeg_mono(Path(track.path), sr), sr
     y, sr = librosa.load(str(track.path), sr=sr, mono=True, duration=duration)
     return y, sr
+
+
+def _ffmpeg_mono(path: Path, sr: int, offset: float = 0.0,
+                 duration: float | None = None):
+    """Decode any file ffmpeg reads to mono float32 at ``sr``."""
+    import shutil
+    import subprocess
+
+    import numpy as np
+
+    if shutil.which("ffmpeg") is None:
+        raise RuntimeError(
+            f"reading {path.name} this way needs ffmpeg on PATH (install ffmpeg)")
+    cmd = ["ffmpeg", "-v", "error", "-ss", f"{offset:.6f}", "-i", str(path)]
+    if duration is not None:
+        cmd += ["-t", f"{duration:.6f}"]
+    cmd += ["-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed on {path.name}: "
+                           f"{proc.stderr.decode(errors='replace').strip()}")
+    return np.frombuffer(proc.stdout, dtype=np.float32).copy()
 
 
 def load_recording(path: str | Path, sr: int = 22050, offset: float = 0.0,
@@ -182,23 +221,7 @@ def load_recording(path: str | Path, sr: int = 22050, offset: float = 0.0,
         return librosa.load(str(path), sr=sr, mono=True, offset=offset,
                             duration=duration)
 
-    import shutil
-    import subprocess
-
-    import numpy as np
-
-    if shutil.which("ffmpeg") is None:
-        raise RuntimeError(
-            f"reading {path.suffix} needs ffmpeg on PATH (install ffmpeg)")
-    cmd = ["ffmpeg", "-v", "error", "-ss", f"{offset:.6f}", "-i", str(path)]
-    if duration is not None:
-        cmd += ["-t", f"{duration:.6f}"]
-    cmd += ["-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg failed on {path.name}: "
-                           f"{proc.stderr.decode(errors='replace').strip()}")
-    return np.frombuffer(proc.stdout, dtype=np.float32).copy(), sr
+    return _ffmpeg_mono(path, sr, offset, duration), sr
 
 
 def load_stereo(track: Track, sr: int = 22050,

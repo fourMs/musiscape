@@ -45,6 +45,8 @@ musiscape sonic       ~/Music/my-collection    # ~12 s audio summary per track
 
 A large collection takes hours. `extract` can be stopped at any time, by Ctrl-C, a reboot or a drive that drops off: every finished track is saved at once in `features.partial.jsonl`, and the same command run again continues where it stopped.
 
+Recordings of an hour or more, such as DJ mixes, concerts or lectures, are analysed in 5-minute blocks where the analysis would otherwise hold the whole recording in memory. Decoding and the remaining steps still grow with the length of the recording, so give such tracks fewer workers.
+
 
 Everything lands in `<collection>/analysis/` by default (`-o` overrides).
 Feature extraction is cached in `features.json`. Delete the file to

@@ -28,9 +28,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 ## [Unreleased]
 
 ### Fixed
+- Recordings of an hour and more, such as DJ mixes, concerts and lectures, no longer run out of memory. The harmonic–percussive split in `extract_track`, `timecourse` and `instrument_foreground` held several full-length spectrograms at once and peaked near 10 GB on 56 minutes of audio; it now runs in 5-minute blocks through `features.hpss_blocked`, which brought the whole extraction of that recording to 6.35 GB. The blocks lie on the STFT hop grid with 5 s of padding, and on a 20-minute track the blocked split equalled the whole-signal split sample for sample (2026-12-13).
 - `pulse_clarity` refines the beat period within half an autocorrelation frame. The integer lag left the period up to 2 % off, which over a four-minute track turned the phase round and cancelled the resultant: a metronome at 97.3 BPM scored 0.19, now 0.997. Periods of a third and a quarter of the beat are tried as well, so that onsets between beats no longer cancel the pulse (2026-12-10).
 
 ### Added
+- `features.hpss_blocked(y, sr, block_s=300, pad_s=5, **hpss_kw)`: librosa's harmonic–percussive split with memory bounded by the block rather than the recording; a signal no longer than one block gives librosa's result exactly (2026-12-13).
+- `io.load` decodes a track longer than `long_s` (default 1200 s) with ffmpeg straight to mono at the target rate, which holds only the result; librosa decodes the whole file at its own rate and channel count first, about 2.5 GB for 56 minutes. Shorter tracks are read by librosa as before, so features already extracted keep their values (2026-12-13).
 - `extract_track` stores `crest_db` (peak-to-RMS ratio) and `rms_dbfs` (RMS level). `dyn_range_db` is the spread of frame levels between sections and did not move with release year in rock and pop; peak-to-RMS fell from 18.7 dB in the 1980s to 14.1 dB in 1997 to 2002 on the same tracks (2026-12-11).
 - `pulse_clarity` returns `R_null`, the R of the same number of onsets at random times, and `extract_track` stores it as `pulse_R_null`. `features.has_pulse(feat)` gates on `pulse_R >= 2 * pulse_R_null`, falling back to `pulse_R >= 0.1` for features without a null; thumbnail cards use it for the `~` before a tempo (2026-12-10).
 

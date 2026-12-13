@@ -121,10 +121,12 @@ def music_timecourse(y, sr: int, hop: int = 512, key_window_s: float = 30.0,
     """
     import librosa
 
+    from .features import hpss_blocked
+
     y = np.asarray(y, dtype=float)
     dur = len(y) / sr
     n = int(np.ceil(dur))
-    yh, yp = librosa.effects.hpss(y, margin=(1.0, 3.0))
+    yh, yp = hpss_blocked(y, sr, margin=(1.0, 3.0))
     chroma = librosa.feature.chroma_cqt(y=yh, sr=sr, hop_length=hop, bins_per_octave=36, n_chroma=12)
     fr_t = librosa.frames_to_time(np.arange(chroma.shape[1]), sr=sr, hop_length=hop)
     sec = np.clip(np.floor(fr_t).astype(int), 0, n - 1)
