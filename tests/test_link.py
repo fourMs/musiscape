@@ -20,7 +20,7 @@ def _opener(answers, seen):
     """A fake urlopen that returns the given JSON answers in turn and records the requests."""
     it = iter(answers)
 
-    def open_(req, timeout):
+    def open_(req, *, timeout):
         seen.append((req, urllib.parse.parse_qs(req.data.decode())))
         return _Resp(json.dumps(next(it)).encode())
     return open_
@@ -73,3 +73,26 @@ def test_names_compare_through_spelling_and_partial_titles():
     assert link.same_artist("Sandor Vegh - CAMERATA SALZBURG", ["Camerata Salzburg"])
     assert not link.same_artist("Yo-Yo Ma", ["Tanya Tomkins"])
     assert not link.same_title("", ["x"]) and not link.same_artist(None, ["x"])
+
+
+def test_recording_works_follows_the_work_to_its_composer(monkeypatch):
+    monkeypatch.setattr(link.time, "sleep", lambda s: None)
+    rec = {"relations": [{"target-type": "work", "type": "performance",
+                          "work": {"id": "w1", "title": "Suite No. 4", "type": "Suite"}},
+                         {"target-type": "artist", "type": "producer", "artist": {"id": "p"}}]}
+    work = {"relations": [{"type": "composer", "artist": {"id": "c1",
+                                                         "name": "Johann Sebastian Bach",
+                                                         "sort-name": "Bach, Johann Sebastian"}},
+                          {"type": "arranger", "artist": {"id": "c2", "name": "Someone"}}]}
+    seen = []
+
+    def open_(req, *, timeout):
+        seen.append(req)
+        return _Resp(json.dumps(rec if "/recording/" in req.full_url else work).encode())
+    assert link.recording_works("r1", opener=open_) == [
+        {"work_id": "w1", "work": "Suite No. 4", "type": "Suite",
+         "composers": ["Johann Sebastian Bach"],
+         "composer_sort_names": ["Bach, Johann Sebastian"], "composer_ids": ["c1"]}]
+    assert link.same_artist("Dmitri Shostakovich", ["Shostakovich, Dmitri"])
+    assert "inc=work-rels" in seen[0].full_url and "inc=artist-rels" in seen[1].full_url
+    assert "musiscape" in seen[0].headers["User-agent"]

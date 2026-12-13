@@ -73,7 +73,7 @@ def acoustid_lookup(fingerprint: str, duration_s: float, key: str, *, timeout: f
         req = urllib.request.Request(ACOUSTID_URL, data=body,
                                      headers={"User-Agent": USER_AGENT})
         try:
-            with opener(req, timeout) as resp:
+            with opener(req, timeout=timeout) as resp:
                 j = json.loads(resp.read().decode())
         except urllib.error.HTTPError as e:            # AcoustID answers errors with 400 + JSON
             try:
@@ -199,3 +199,79 @@ def same_artist(tag, artists, min_len: int = 4) -> bool:
                for n in a for m in b if min(len(n), len(m)) >= min_len):
             return True
     return False
+
+
+MUSICBRAINZ_URL = "https://musicbrainz.org/ws/2"
+#: MusicBrainz asks for a client that names itself and a way to reach the project; this names the
+#: toolbox and its repository, nothing about the user or the collection.
+MUSICBRAINZ_AGENT = "musiscape ( https://github.com/fourMs/musiscape )"
+_last_mb = [0.0]
+
+
+def musicbrainz_get(entity: str, mbid: str, inc: str = "", *, opener=None,
+                    min_interval: float = 1.0, attempts: int = 4) -> dict | None:
+    """One MusicBrainz web-service lookup, at most one a second as MusicBrainz asks.
+
+    Args:
+        entity: "recording", "work", "release" ...
+        mbid: the MusicBrainz identifier.
+        inc: the ``inc`` parameter, such as ``"work-rels+artist-credits"``.
+        opener: a callable ``(request, timeout) -> response`` in place of urlopen, for tests.
+        min_interval: seconds between requests from this process.
+        attempts: tries in all when MusicBrainz answers 503 (rate limit) or the connection fails.
+
+    Returns:
+        The parsed JSON, or ``None`` when MusicBrainz has no such entity (404).
+    """
+    opener = opener or urllib.request.urlopen
+    q = urllib.parse.urlencode({"fmt": "json", **({"inc": inc} if inc else {})})
+    url = f"{MUSICBRAINZ_URL}/{entity}/{mbid}?{q}"
+    for attempt in range(attempts):
+        wait = _last_mb[0] + min_interval - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        _last_mb[0] = time.time()
+        req = urllib.request.Request(url, headers={"User-Agent": MUSICBRAINZ_AGENT,
+                                                   "Accept": "application/json"})
+        try:
+            with opener(req, timeout=30) as resp:
+                return json.loads(resp.read().decode())
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if e.code != 503 or attempt == attempts - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == attempts - 1:
+                raise
+        time.sleep(2 ** attempt)
+    return None
+
+
+def recording_works(recording_mbid: str, *, opener=None, **kwargs) -> list[dict]:
+    """The works a MusicBrainz recording performs, with their composers.
+
+    Two lookups: the recording with its work relations, then each work with its artist
+    relations, where the composer is.
+
+    Returns:
+        One dict per work: ``{"work_id", "work", "type", "composers": [name, ...],
+        "composer_sort_names": [...], "composer_ids": [mbid, ...]}``; an empty list when
+        MusicBrainz links no work. The name can be in the composer's own script
+        ("Дмитрий Дмитриевич Шостакович"); the sort name is usually in Latin script
+        ("Shostakovich, Dmitri"), so compare a tag with both.
+    """
+    rec = musicbrainz_get("recording", recording_mbid, "work-rels", opener=opener, **kwargs)
+    out = []
+    for rel in (rec or {}).get("relations", []):
+        w = rel.get("work")
+        if rel.get("target-type") != "work" or not w:
+            continue
+        work = musicbrainz_get("work", w["id"], "artist-rels", opener=opener, **kwargs) or {}
+        comp = [r["artist"] for r in work.get("relations", [])
+                if r.get("type") == "composer" and r.get("artist")]
+        out.append({"work_id": w["id"], "work": w.get("title"), "type": w.get("type"),
+                    "composers": [a.get("name") for a in comp],
+                    "composer_sort_names": [a.get("sort-name") for a in comp],
+                    "composer_ids": [a.get("id") for a in comp]})
+    return out
