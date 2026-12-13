@@ -99,3 +99,23 @@ def test_smooth_keeps_a_constant_curve_constant_to_its_ends():
     v[40] = np.nan
     out = _smooth(v, 15)
     assert np.allclose(out, -32.0)
+
+
+def test_key_profiles_name_the_scale_and_share_one_implementation():
+    from musiscape import features
+    scale = np.zeros(12)
+    scale[[0, 2, 4, 5, 7, 9, 11]] = 1.0          # C major scale
+    scale[[0, 4, 7]] += 1.0                       # tonic triad weighted
+    for name in features.KEY_PROFILES:
+        assert features.estimate_key(scale, name)[0] == "C major"
+        assert timecourse.key_from_chroma(scale, name) == features.estimate_key(scale, name)
+    assert features.estimate_key(np.ones(12), "temperley") == ("C major", 0.0)
+    with pytest.raises(KeyError):
+        features.estimate_key(scale, "nonexistent")
+
+
+def test_default_key_profile_is_unchanged():
+    from musiscape import features
+    assert features.KEY_PROFILE == "krumhansl"
+    v = np.random.default_rng(0).random(12)
+    assert features.estimate_key(v) == features.estimate_key(v, "krumhansl")

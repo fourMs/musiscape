@@ -35,32 +35,25 @@ from __future__ import annotations
 
 import numpy as np
 
-KEY_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-#: Krumhansl & Kessler (1982) major and minor key profiles.
-MAJOR_PROFILE = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
-MINOR_PROFILE = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
+from .features import KEYS as KEY_NAMES, _MAJ as MAJOR_PROFILE, _MIN as MINOR_PROFILE
+from .features import estimate_key
 
 
-def key_from_chroma(chroma_mean) -> tuple[str, float]:
+def key_from_chroma(chroma_mean, profile: str | None = None) -> tuple[str, float]:
     """The best-matching key for a 12-bin chroma vector, and its profile correlation.
+
+    The same estimate as :func:`musiscape.features.estimate_key`, which it calls.
 
     Args:
         chroma_mean (array-like): Twelve values, C first.
+        profile (str): a name in :data:`musiscape.features.KEY_PROFILES`; ``None`` uses the
+            default.
 
     Returns:
         tuple: ``(name, r)`` such as ``("A minor", 0.71)``; the correlation is the maximum over
         the 24 rotated profiles. A flat chroma gives a low ``r`` rather than an error.
     """
-    v = np.asarray(chroma_mean, dtype=float)
-    if v.std() < 1e-9:
-        return "C major", 0.0
-    best = (-2.0, "C major")
-    for i in range(12):
-        for prof, lab in ((MAJOR_PROFILE, "major"), (MINOR_PROFILE, "minor")):
-            r = float(np.corrcoef(np.roll(prof, i), v)[0, 1])
-            if r > best[0]:
-                best = (r, f"{KEY_NAMES[i]} {lab}")
-    return best[1], best[0]
+    return estimate_key(chroma_mean, profile)
 
 
 def _per_second(M: np.ndarray, sec: np.ndarray, n: int) -> np.ndarray:
