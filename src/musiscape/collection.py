@@ -43,7 +43,8 @@ DESCRIPTORS = {
                     "and loud passages, which peak limiting leaves largely in place",
     "chroma_entropy": "entropy of the mean chroma, bits (maximum 3.585 for 12 equal classes); "
                       "near the maximum the key estimate is an artefact",
-    "key": "Krumhansl-Schmuckler key estimate of the mean chroma, e.g. 'C major', 'A minor'; "
+    "key": "Krumhansl-Schmuckler key estimate of the mean chroma with Temperley's key profile "
+           "(musiscape.features.KEY_PROFILE), e.g. 'C major', 'A minor'; "
            "it always returns a key, and where chroma_entropy is near its maximum the key is an "
            "artefact of a flat chroma rather than of the music",
     "key_conf": "correlation of the mean chroma with the best key profile, -1 to 1",

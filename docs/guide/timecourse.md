@@ -31,7 +31,7 @@ computed:
 |---|---|
 | `chroma` (12 × n) | chroma (energy per pitch class) of the harmonic component, after harmonic–percussive separation (HPSS), normalised per second |
 | `chroma_entropy`, `tonal_clarity` | harmonic complexity, and how far one pitch class stands out |
-| `keys` | windowed key by correlation with the Krumhansl–Kessler profiles: `(t, name, r)` |
+| `keys` | windowed key by correlation with the default key profile (Temperley's; `features.KEY_PROFILE`): `(t, name, r)` |
 | `hcdf` | harmonic change, the tonnetz distance between consecutive seconds |
 | `tempogram`, `tempi`, `local_tempo`, `pulse_clarity` | onset-strength autocorrelation (how strongly the attacks repeat at each tempo), its argmax, and its peak-to-mean ratio |
 | `tempo_windows` | beat-tracked tempo per 30 s window |

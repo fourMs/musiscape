@@ -28,7 +28,7 @@ track (cached in `features.json`, extracted in parallel):
 | `perc_ratio` | percussive share (harmonic/percussive separation) |
 | `dyn_range_db` | loud-to-quiet span within the track |
 | `chroma_entropy` | pitch-class spread |
-| `key`, `key_conf` | Krumhansl–Schmuckler estimate + correlation; the profile is `features.KEY_PROFILE` ("krumhansl"; "temperley" agrees more often with keys named in titles) |
+| `key`, `key_conf` | Krumhansl–Schmuckler estimate + correlation, with Temperley's (2007) key profile by default (`features.KEY_PROFILE`; `"krumhansl"` is the other choice) |
 | `crest_db`, `rms_dbfs` | peak-to-RMS ratio and RMS level: the micro dynamics that limiting flattens, where `dyn_range_db` is the spread between quiet and loud sections |
 | `pulse_R`, `pulse_R_null`, `pulse_bpm` | circular pulse clarity, the score of onsets at random times, and the period |
 | `tempo_bpm` | perceptually-weighted tempo (what cards display) |

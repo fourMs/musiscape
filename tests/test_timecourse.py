@@ -114,8 +114,8 @@ def test_key_profiles_name_the_scale_and_share_one_implementation():
         features.estimate_key(scale, "nonexistent")
 
 
-def test_default_key_profile_is_unchanged():
+def test_default_key_profile_is_temperley():
     from musiscape import features
-    assert features.KEY_PROFILE == "krumhansl"
+    assert features.KEY_PROFILE == "temperley"
     v = np.random.default_rng(0).random(12)
-    assert features.estimate_key(v) == features.estimate_key(v, "krumhansl")
+    assert features.estimate_key(v) == features.estimate_key(v, "temperley")

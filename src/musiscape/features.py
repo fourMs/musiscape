@@ -89,8 +89,9 @@ KEY_PROFILES = {
                   np.array([0.712, 0.084, 0.474, 0.618, 0.049, 0.460,
                             0.105, 0.747, 0.404, 0.067, 0.133, 0.330])),
 }
-#: The profile used where none is named.
-KEY_PROFILE = "krumhansl"
+#: The profile used where none is named: Temperley's, which on keys named in the titles of
+#: classical recordings was right more often than Krumhansl's (Methodology and Caveats, wiki).
+KEY_PROFILE = "temperley"
 
 #: features used for landscapes/similarity/clustering, in this order
 FEATURES = ["onset_rate", "centroid_hz", "flatness", "zcr", "flux",
@@ -138,7 +139,8 @@ def estimate_key(chroma_mean: np.ndarray, profile: str | None = None) -> tuple[s
         chroma_mean: twelve values, C first.
         profile: a name in :data:`KEY_PROFILES`; ``None`` uses :data:`KEY_PROFILE`. On the
             mean chroma of about 800 classical recordings whose title names their key,
-            "temperley" gave the title's key more often than "krumhansl" (56% against 42%).
+            "temperley" gave the title's key more often than "krumhansl" (56% against 42%),
+            which is why it is the default.
 
     Returns:
         ``(name, r)`` such as ``("A minor", 0.71)``; ``r`` is the best correlation. A flat chroma

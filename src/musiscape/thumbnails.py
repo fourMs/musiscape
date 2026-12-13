@@ -107,10 +107,12 @@ def wave_colors(y, sr, cols=1200):
 
 
 def _key_profiles():
-    """24 z-normalised Krumhansl–Schmuckler profiles (12 major, 12 minor)."""
-    from .features import _MAJ, _MIN
-    P = np.array([np.roll(_MAJ, i) for i in range(12)]
-                 + [np.roll(_MIN, i) for i in range(12)])
+    """24 z-normalised key profiles (12 major, 12 minor) of the default profile,
+    :data:`musiscape.features.KEY_PROFILE`."""
+    from .features import KEY_PROFILE, KEY_PROFILES
+    maj, mnr = KEY_PROFILES[KEY_PROFILE]
+    P = np.array([np.roll(maj, i) for i in range(12)]
+                 + [np.roll(mnr, i) for i in range(12)])
     return (P - P.mean(1, keepdims=True)) / (P.std(1, keepdims=True) + 1e-9)
 
 
