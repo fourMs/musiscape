@@ -38,8 +38,9 @@ question is about what is missing. Where a view joins `recordings` to other tabl
 view: it holds every column of `recordings` and the joined ones. Look for a table of failures
 or exclusions before answering a question about them.
 
-Read tempo only where has_pulse is true, and key only where chroma_entropy is well below its
-maximum. Years from tags may be the year of a reissue, not of the recording.
+The column comments say what each measurement is and when it can be trusted. Answer the
+question as asked, without filters it does not ask for, and mention a caveat from the comments
+in the answer where it applies. A result may carry notes: read them before answering.
 """
 
 

@@ -43,7 +43,9 @@ DESCRIPTORS = {
                     "and loud passages, which peak limiting leaves largely in place",
     "chroma_entropy": "entropy of the mean chroma, bits (maximum 3.585 for 12 equal classes); "
                       "near the maximum the key estimate is an artefact",
-    "key": "Krumhansl-Schmuckler key estimate of the mean chroma, e.g. 'C major', 'A minor'",
+    "key": "Krumhansl-Schmuckler key estimate of the mean chroma, e.g. 'C major', 'A minor'; "
+           "it always returns a key, and where chroma_entropy is near its maximum the key is an "
+           "artefact of a flat chroma rather than of the music",
     "key_conf": "correlation of the mean chroma with the best key profile, -1 to 1",
     "chroma": "mean chroma, 12 values from C to B",
     "pulse_R": "how strongly onsets lock to one steady grid, 0 to 1",
@@ -331,7 +333,8 @@ def query(con, sql: str, max_rows: int = 500, timeout_s: float = 30.0) -> dict:
     out; aggregate in SQL rather than raising the limit.
 
     Returns:
-        ``{"columns": [...], "rows": [[...], ...], "n_rows": int, "truncated": bool}``
+        ``{"columns": [...], "rows": [[...], ...], "n_rows": int, "truncated": bool}``, with
+        ``"notes"`` from `result_notes` when the result looks like the answer to another question
     """
     duckdb = _require_duckdb()
     statements = con.extract_statements(sql)
@@ -351,8 +354,46 @@ def query(con, sql: str, max_rows: int = 500, timeout_s: float = 30.0) -> dict:
     finally:
         timer.cancel()
         cur.close()
-    return {"columns": columns, "rows": [[_jsonable(v) for v in r] for r in got[:max_rows]],
-            "n_rows": min(len(got), max_rows), "truncated": len(got) > max_rows}
+    rows = [[_jsonable(v) for v in r] for r in got[:max_rows]]
+    out = {"columns": columns, "rows": rows, "n_rows": len(rows), "truncated": len(got) > max_rows}
+    notes = result_notes(sql, columns, rows)
+    if notes:
+        out["notes"] = notes
+    return out
+
+
+def result_notes(sql: str, columns: list, rows: list) -> list[str]:
+    """Warnings about a result that is probably not the answer to the question asked.
+
+    Two cases, both of which a small language model accepts without noticing:
+
+    - a grouped result with a row whose group is missing (NULL), usually an absent tag ranked as
+      if it were a value, so that the commonest composer comes out as no composer;
+    - an empty result, or one row of zeros and NULLs, usually a filter the question did not ask
+      for.
+
+    The notes are advice, returned beside the rows; they change nothing in the result.
+    """
+    notes = []
+    if re.search(r"\bgroup\s+by\b", sql, re.I):
+        for i, row in enumerate(rows):
+            missing = [c for c, v in zip(columns, row) if v is None]
+            present = [v for v in row if v is not None]
+            if missing and present:
+                where = "the first row" if i == 0 else f"row {i + 1}"
+                notes.append(f"{where} is a group whose {', '.join(missing)} is missing (NULL): "
+                             f"recordings without that value, counted as if it were one. Leave "
+                             f"it out (WHERE ... IS NOT NULL) unless the question is about what "
+                             f"is missing.")
+                break
+    if not rows:
+        notes.append("The result is empty. Check whether a filter excludes more than the "
+                     "question asks.")
+    elif len(rows) == 1 and all(v is None or (isinstance(v, (int, float)) and not
+                                               isinstance(v, bool) and v == 0) for v in rows[0]):
+        notes.append("The result is zero or missing. Check whether a filter excludes more than "
+                     "the question asks.")
+    return notes
 
 
 def _norm(v, digits: int):

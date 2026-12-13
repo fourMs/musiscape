@@ -161,3 +161,19 @@ def test_musiscape_features_json(feats, tmp_path):
     got = collection.query(con, "SELECT album, track, centroid_hz FROM recordings ORDER BY 1, 2")
     want = sorted((f["album"], f["track"], f["centroid_hz"]) for f in feats)
     assert [tuple(r) for r in got["rows"]] == want
+
+
+def test_result_notes(db):
+    con = collection.connect(db)
+    r = collection.query(con, "SELECT year, count(*) FROM recordings GROUP BY 1 ORDER BY 2 DESC, 1")
+    assert any("missing (NULL)" in n for n in r["notes"])
+    r = collection.query(con, "SELECT year, count(*) FROM recordings WHERE year IS NOT NULL "
+                              "GROUP BY 1")
+    assert "notes" not in r
+    r = collection.query(con, "SELECT count(*) FROM recordings WHERE key = 'D minor'")
+    assert any("zero" in n for n in r["notes"])
+    r = collection.query(con, "SELECT title FROM recordings WHERE key = 'D minor'")
+    assert any("empty" in n for n in r["notes"])
+    assert "notes" not in collection.query(con, "SELECT count(*) FROM recordings")
+    # an ungrouped NULL (a missing year in a plain list) is not flagged
+    assert "notes" not in collection.query(con, "SELECT title, year FROM recordings")

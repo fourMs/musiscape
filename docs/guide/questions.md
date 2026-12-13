@@ -56,7 +56,11 @@ collection.query(con, "SELECT key, count(*) FROM recordings "
 
 The connection is read-only, cannot read files or reach the network, and cannot change its own
 settings. `query` accepts one SELECT, returns at most `max_rows` rows with a `truncated` flag,
-and stops a query after `timeout_s`.
+and stops a query after `timeout_s`. A result that looks like the answer to another question
+carries `notes`: a grouped row whose group is missing (an absent composer tag ranked first as if
+it were a composer), or an empty or zero result (usually a filter the question did not ask for).
+The notes change nothing in the rows; they are there for a model that would otherwise accept the
+result as it stands.
 
 ## Serve it to a model
 
@@ -66,8 +70,10 @@ musiscape-mcp --db collection.duckdb
 
 starts an MCP server over stdio with three tools: `schema`, `sql` and `describe_column` (the
 distribution of one column). Its instructions tell the model to answer from query results, to
-give the query and the number of recordings behind each figure, to read tempo only where
-`has_pulse` is true, and to treat years from tags as possibly those of a reissue. Register it
+give the query and the number of recordings behind each figure, to leave missing values out of
+rankings, and to answer the question as asked. The caveats of each measurement (tempo without a
+pulse, a key from a flat chroma) are in the column comments rather than in the instructions: a
+small model given them as rules applies them as filters the question did not ask for. Register it
 with Claude Code:
 
 ```bash
