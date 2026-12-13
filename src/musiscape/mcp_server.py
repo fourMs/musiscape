@@ -122,8 +122,11 @@ def make_server(db, name: str = "musiscape-collection", max_rows: int = 200,
             with a lot of reverb") or like another recording (like: its audio_sha256), nearest
             first, with their cosine similarity. A similarity says how close two recordings lie
             in the model's space, not how a listener would judge them; compare it between results
-            rather than read it on its own. where narrows the search with an SQL condition on the
-            table as alias t, e.g. "t.release_year < 1970". The first text search loads the
+            rather than read it on its own. Describe the sound rather than name a genre: the
+            model was trained on captions, and "salsa with brass, piano montuno and congas" finds
+            Latin music where "latin music" does not. For a genre as the tags have it, filter
+            with SQL instead (list_contains(t.genres, 'jazz')). where narrows the search with an
+            SQL condition on the table as alias t, e.g. "t.release_year < 1970". The first text search loads the
             model, which takes about half a minute."""
             from . import embed
             try:

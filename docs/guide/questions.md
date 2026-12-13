@@ -122,6 +122,11 @@ description in words or the identifier of another recording, and an SQL conditio
 within. A similarity is a distance in the model's space, not a listener's judgement; compare it
 between results rather than read it alone.
 
+Describe the sound rather than name a genre. CLAP was trained on captions of audio, and on the
+first test collection a genre name alone often found little of that genre, where a description
+of its sound found it well above chance: "salsa with brass, piano montuno and congas" against
+"latin music". For a genre as the tags give it, filter on the tags instead.
+
 `ClapEmbedder` refuses a model whose logit scale is that of an untrained one. LAION's music-only
 model, `laion/larger_clap_music`, is such a case on Hugging Face: it scores every clip against
 every text near zero, with transformers 4 and 5 alike.
