@@ -42,6 +42,10 @@
 
 ::: musiscape.mcp_server
 
+## Links to outside identities
+
+::: musiscape.link
+
 ## Genre tags
 
 ::: musiscape.genres

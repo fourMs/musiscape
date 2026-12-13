@@ -55,6 +55,22 @@ genres.normalise("Alternative & Punk")                 # ['alternative rock', 'p
 genres.normalise("Other")                              # []
 ```
 
+The audio itself is a third route to a recording's identity, beside the tags and a match of the
+album to a catalogue. `musiscape.link` looks up Chromaprint fingerprints at AcoustID, which links
+them to MusicBrainz recordings, and compares the names each route gives:
+
+```python
+from musiscape import link
+answer = link.acoustid_lookup(fingerprint, duration_s, key)   # AcoustID application key
+link.same_title("Mass For The Feast Of St. Thomas Of Canterbury",
+                ["Mass for the Feast of St Thomas of Canterbury: Sanctus"])   # True
+link.same_artist("Yo-Yo Ma", ["Tanya Tomkins"])                             # False
+```
+
+A lookup sends the fingerprint and the duration and nothing else. AcoustID's score says how
+alike two fingerprints are; its link to a MusicBrainz recording is a user's claim, so where the
+tags and AcoustID disagree, either can be the one that is wrong.
+
 ## Ask it
 
 The read side is three functions:
