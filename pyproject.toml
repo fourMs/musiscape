@@ -39,3 +39,6 @@ version = { attr = "musiscape.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+musiscape = ["data/*.txt"]

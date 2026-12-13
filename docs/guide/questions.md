@@ -43,6 +43,18 @@ added from `features.has_pulse`. A tag column becomes numeric only when every va
 number. Every descriptor column carries a comment from `collection.DESCRIPTORS` saying what it
 measures and when it can be trusted, which is what a model reads before writing a query.
 
+Genre tags are what a ripper or an owner typed, and one genre has many spellings.
+`musiscape.genres.normalise` maps a tag to MusicBrainz genre names, so that a table from tag to
+names (`genres.normalise_all`) can be loaded beside the recordings and a view can carry a list of
+names per recording:
+
+```python
+from musiscape import genres
+genres.normalise("Hip Hop/Rap - New York (Def Jam)")   # ['hip hop']
+genres.normalise("Alternative & Punk")                 # ['alternative rock', 'punk']
+genres.normalise("Other")                              # []
+```
+
 ## Ask it
 
 The read side is three functions:

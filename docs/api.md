@@ -42,6 +42,10 @@
 
 ::: musiscape.mcp_server
 
+## Genre tags
+
+::: musiscape.genres
+
 ## Audio–text embeddings
 
 ::: musiscape.embed
