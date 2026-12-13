@@ -180,11 +180,19 @@ def hpss_blocked(y: np.ndarray, sr: int, block_s: float = 300.0,
     return h, p
 
 
-def extract_track(y: np.ndarray, sr: int) -> dict:
-    """All per-track descriptors from decoded audio."""
+def extract_track(y: np.ndarray, sr: int, block_s: float = 300.0) -> dict:
+    """All per-track descriptors from decoded audio.
+
+    A recording longer than ``block_s`` seconds is analysed in blocks of that length
+    (:mod:`musiscape.blocked`), with memory bounded by the block rather than the recording:
+    the frame features, the onset strengths and the tuning are librosa's whole-signal values,
+    and the chroma matches to rounding. A shorter recording goes through librosa whole.
+    """
     import librosa
     from . import music as amusic
 
+    if len(y) > int(block_s * sr):
+        return _extract_long(y, sr, block_s)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         dur = len(y) / sr
@@ -225,6 +233,13 @@ def extract_track(y: np.ndarray, sr: int) -> dict:
         ks = astab.key_stability(chromagram, sr)
         ts = astab.tempo_stability(flux, sr)
 
+    return _descriptors(dur, yt, sr, onsets, centroid, flatness, zcr, flux, pe, he, crest_db,
+                        rms_dbfs, db, cm, key, key_conf, chroma, pulse, tempo_bpm, ks, ts, fifths,
+                        tartyp)
+
+
+def _descriptors(dur, yt, sr, onsets, centroid, flatness, zcr, flux, pe, he, crest_db, rms_dbfs,
+                 db, cm, key, key_conf, chroma, pulse, tempo_bpm, ks, ts, fifths, tartyp):
     return {
         "duration_s": round(dur, 1),
         "onset_rate": round(len(onsets) / max(len(yt) / sr, 1e-9), 3),
@@ -253,6 +268,54 @@ def extract_track(y: np.ndarray, sr: int) -> dict:
         "fifths_R": fifths["R"],
         "tartyp": tartyp["dist"],
     }
+
+
+def _extract_long(y: np.ndarray, sr: int, block_s: float) -> dict:
+    """`extract_track` for a recording longer than one block: the same steps, in blocks."""
+    import librosa
+    from . import blocked
+    from . import music as amusic
+    from . import stability as astab
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        dur = len(y) / sr
+        a, b = blocked.trim_bounds(y, sr, top_db=40, block_s=block_s)
+        yt = y[a:b]
+        fr = blocked.frame_features(yt, sr, block_s=block_s)
+        rms, centroid, flatness, zcr, flux = (fr[k] for k in
+                                              ("rms", "centroid", "flatness", "zcr", "flux"))
+        peaks = librosa.onset.onset_detect(onset_envelope=flux, sr=sr, units="frames")
+        onsets = peaks[flux[peaks] >= amusic.ONSET_FLOOR]
+
+        yh, yp = hpss_blocked(yt, sr, block_s=block_s)
+        he = sum(float(np.sum(yh[s:s + (1 << 22)].astype(np.float64) ** 2))
+                 for s in range(0, len(yh), 1 << 22))
+        pe = sum(float(np.sum(yp[s:s + (1 << 22)].astype(np.float64) ** 2))
+                 for s in range(0, len(yp), 1 << 22))
+        del yp
+        chromagram, _ = blocked.chroma(yh, sr, block_s=block_s)
+        del yh
+        chroma = chromagram.mean(axis=1)
+        cm = chroma / (chroma.sum() + 1e-12)
+        key, key_conf = estimate_key(chroma)
+
+        db = librosa.amplitude_to_db(rms + 1e-12)
+        crest_db, rms_dbfs = blocked.crest(yt)
+        try:
+            from librosa.feature.rhythm import tempo as _tempo
+        except ImportError:                              # librosa < 0.10
+            _tempo = librosa.beat.tempo
+        tempo_bpm = float(_tempo(onset_envelope=flux, sr=sr)[0])
+        pulse = amusic.pulse_clarity(None, sr, env=fr["mel_env"])
+        fifths = amusic.fifths_center(chroma)
+        tartyp = amusic.tartyp_profile(None, sr, frames=fr)
+        ks = astab.key_stability(chromagram, sr)
+        ts = astab.tempo_stability(flux, sr)
+
+    return _descriptors(dur, yt, sr, onsets, centroid, flatness, zcr, flux, pe, he, crest_db,
+                        rms_dbfs, db, cm, key, key_conf, chroma, pulse, tempo_bpm, ks, ts, fifths,
+                        tartyp)
 
 
 def _work(job: tuple) -> dict | None:

@@ -16,6 +16,10 @@
 
 ::: musiscape.features
 
+## Long recordings in blocks
+
+::: musiscape.blocked
+
 ## Time-course of a recording
 
 ::: musiscape.timecourse

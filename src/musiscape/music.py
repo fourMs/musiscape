@@ -129,8 +129,13 @@ def _fold(t, w, p0, sr, hop, bpm_range, refine, ratios=PULSE_RATIOS):
         grid = np.arange(period - half, period + half + step, step)
         grid = grid[(grid >= lo / 4) & (grid <= hi)]
         if len(grid):
-            ph = 2 * np.pi * (t[None, :] / grid[:, None] % 1.0)
-            Rs = np.abs((w[None, :] * np.exp(1j * ph)).sum(axis=1)) / (w.sum() + 1e-12)
+            # The grid grows with the span and is scored against every onset, so an hour-long
+            # recording would need gigabytes at once; rows in chunks give the same Rs.
+            rows = max(1, int(2e6 // max(1, len(t))))
+            Rs = np.concatenate([
+                np.abs((w[None, :] * np.exp(1j * 2 * np.pi * (t[None, :] / g[:, None] % 1.0)))
+                       .sum(axis=1)) / (w.sum() + 1e-12)
+                for g in (grid[i:i + rows] for i in range(0, len(grid), rows))])
             i = int(np.argmax(Rs))
             if Rs[i] > R:
                 period, R = float(grid[i]), float(Rs[i])
@@ -138,7 +143,7 @@ def _fold(t, w, p0, sr, hop, bpm_range, refine, ratios=PULSE_RATIOS):
 
 
 def pulse_clarity(y, sr, hop=512, bpm_range=(40.0, 200.0), refine: bool = True,
-                  n_null: int = 8, seed: int = 0) -> dict:
+                  n_null: int = 8, seed: int = 0, env=None) -> dict:
     """Metric lock of the onsets: circular concentration of onset phases.
 
     Onsets are folded at the dominant period and their strength-weighted
@@ -164,10 +169,15 @@ def pulse_clarity(y, sr, hop=512, bpm_range=(40.0, 200.0), refine: bool = True,
     and shuffling them rebuilds the beat.) Read R against R_null: a steady
     beat scores several times its null (``R >= 2 * R_null`` is the working
     threshold), and R near it is what unpulsed onsets of that density score.
+
+    ``env`` is the mel onset strength of ``y`` at ``hop``, when it has been
+    computed already (as :func:`musiscape.blocked.frame_features` does for a
+    long recording); ``y`` is then not read.
     """
     from micromotion.circular import rayleigh_from_R
     librosa = _require_librosa()
-    env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
+    if env is None:
+        env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
     p0 = dominant_period(env, sr, hop, bpm_range)
     fr = librosa.onset.onset_detect(onset_envelope=env, sr=sr,
                                     hop_length=hop, units="frames")
@@ -240,7 +250,7 @@ TARTYP_ITER = 0.45
 TARTYP_IMPULSE_S = 0.3
 
 
-def tartyp_profile(y, sr, hop=512) -> dict:
+def tartyp_profile(y, sr, hop=512, frames: dict | None = None) -> dict:
     """Duration-weighted Schaeffer typology profile of onset-bounded objects.
 
     Each inter-onset segment is one sound object, classified on a simplified
@@ -252,24 +262,35 @@ def tartyp_profile(y, sr, hop=512) -> dict:
     These are signal proxies for aural categories, a complement to reduced
     listening rather than a substitute. Mass reads roughly as N for tonic,
     Y for tonic-complex and X for complex or noisy objects.
+
+    ``frames`` holds ``flatness``, ``centroid``, ``flux`` and ``fine`` when they
+    have been computed already at ``hop`` 512 (as
+    :func:`musiscape.blocked.frame_features` does for a long recording); ``y``
+    is then not read.
     """
     librosa = _require_librosa()
-    S = np.abs(librosa.stft(y, n_fft=2048, hop_length=hop))
-    flat = librosa.feature.spectral_flatness(S=S)[0]
-    cent = librosa.feature.spectral_centroid(S=S, sr=sr)[0]
     fine_hop = hop // 8
-    fine = librosa.feature.rms(y=y, frame_length=fine_hop * 4,
-                               hop_length=fine_hop)[0]
+    if frames is None:
+        S = np.abs(librosa.stft(y, n_fft=2048, hop_length=hop))
+        flat = librosa.feature.spectral_flatness(S=S)[0]
+        cent = librosa.feature.spectral_centroid(S=S, sr=sr)[0]
+        fine = librosa.feature.rms(y=y, frame_length=fine_hop * 4,
+                                   hop_length=fine_hop)[0]
+        onset_env = librosa.onset.onset_strength(S=librosa.amplitude_to_db(S), sr=sr)
+        n_frames = S.shape[1]
+    else:
+        flat, cent = frames["flatness"], frames["centroid"]
+        fine, onset_env = frames["fine"], frames["flux"]
+        n_frames = len(flat)
     fine_rate = sr / fine_hop
     frame_t = hop / sr
 
-    onset_env = librosa.onset.onset_strength(S=librosa.amplitude_to_db(S), sr=sr)
     peaks = librosa.onset.onset_detect(onset_envelope=onset_env, sr=sr,
                                        hop_length=hop, units="frames")
     peaks = peaks[onset_env[peaks] >= ONSET_FLOOR]
     onsets = (librosa.onset.onset_backtrack(peaks, onset_env)
               if len(peaks) else peaks)
-    bounds = np.unique(np.concatenate([[0], onsets, [S.shape[1]]]))
+    bounds = np.unique(np.concatenate([[0], onsets, [n_frames]]))
 
     def _iter_ratio(a, b):
         seg = fine[int(a * hop / fine_hop):int(b * hop / fine_hop)]
