@@ -2,7 +2,9 @@
 
 The server opens a database written by `musiscape.collection.build_database`, read-only, and
 offers a language model three tools: ``schema`` (tables, columns and what each column measures),
-``sql`` (one SELECT, with its rows) and ``describe_column`` (the distribution of one column).
+``sql`` (one SELECT, with its rows) and ``describe_column`` (the distribution of one column), and
+a fourth, ``similar``, when the database holds vectors from `collection.add_embeddings`: search
+by a description in words or by another recording.
 Any MCP client can use it: Claude Code, Claude Desktop, or a local open model behind a client
 that speaks MCP. The model writes the query; the numbers in the answer come from the database.
 
@@ -102,6 +104,49 @@ def make_server(db, name: str = "musiscape-collection", max_rows: int = 200,
         except Exception as e:
             return json.dumps({"error": f"{type(e).__name__}: {e}"})
         return json.dumps(out, ensure_ascii=False)
+
+    models = {}
+    try:
+        models = {n: m for n, m in con.execute(
+            "SELECT name, model FROM embedding_models").fetchall()}
+    except Exception:
+        pass
+    if models:
+        embedders = {}
+        default = "clap" if "clap" in models else next(iter(models))
+
+        @server.tool(annotations=ro)
+        def similar(text: str = "", like: str = "", k: int = 10, where: str = "",
+                    table: str = "", name: str = default) -> str:
+            """Recordings that sound like a description in words (text, e.g. "slow solo piano
+            with a lot of reverb") or like another recording (like: its audio_sha256), nearest
+            first, with their cosine similarity. A similarity says how close two recordings lie
+            in the model's space, not how a listener would judge them; compare it between results
+            rather than read it on its own. where narrows the search with an SQL condition on the
+            table as alias t, e.g. "t.release_year < 1970". The first text search loads the
+            model, which takes about half a minute."""
+            from . import embed
+            try:
+                if name not in models:
+                    return json.dumps({"error": f"no vectors named {name}; have {list(models)}"})
+                if bool(text) == bool(like):
+                    return json.dumps({"error": "give exactly one of text and like"})
+                if like:
+                    vec = collection.vector_of(con, like, name=name)
+                    if vec is None:
+                        return json.dumps({"error": f"no vector for {like}"})
+                else:
+                    if name not in embedders:
+                        embedders[name] = embed.ClapEmbedder(models[name] or embed.MODEL)
+                    vec = embedders[name].text(text)[0]
+                tbl = table or ("tracks" if con.execute(
+                    "SELECT count(*) FROM duckdb_views() WHERE view_name = 'tracks'"
+                ).fetchone()[0] else "recordings")
+                res = collection.similar(con, vec, k=min(int(k), 100), name=name, table=tbl,
+                                         where=where)
+            except Exception as e:
+                return json.dumps({"error": f"{type(e).__name__}: {e}"})
+            return json.dumps(res, ensure_ascii=False)
 
     return server
 

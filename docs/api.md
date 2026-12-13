@@ -42,6 +42,10 @@
 
 ::: musiscape.mcp_server
 
+## Audio–text embeddings
+
+::: musiscape.embed
+
 ## Corpus statistics
 
 ::: musiscape.corpus

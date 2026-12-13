@@ -28,6 +28,7 @@ tags = ["mutagen>=1.46"]
 transcribe = ["piano_transcription_inference>=0.0.5", "torch"]  # the package imports torch without declaring it
 tagging = ["ambiscape[ml]>=0.50"]
 qa = ["duckdb>=1.1", "mcp>=2.0"]  # collection database and its MCP server
+embed = ["torch>=2.0", "transformers>=4.40"]  # CLAP audio-text vectors
 
 [project.scripts]
 musiscape = "musiscape.cli:main"

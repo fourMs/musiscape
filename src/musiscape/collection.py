@@ -439,3 +439,102 @@ def results_agree(reference: dict, answer: dict, digits: int = 3, ordered: bool 
             return False
         free.remove(hit)
     return True
+
+
+def add_embeddings(db, keys, vectors, name: str = "clap", model: str = "", windows: str = "",
+                   key: str = "audio_sha256") -> int:
+    """Store one vector per recording in a collection database, as table ``<name>_vectors``.
+
+    Args:
+        db: a database written by `build_database`; opened for writing.
+        keys: the recording identifiers, the values of ``key`` in ``recordings``.
+        vectors: array (n, dim), one unit vector per key (`musiscape.embed`).
+        name: the name of this set of vectors; a second model gets a second name.
+        model: the model that made them, recorded in ``embedding_models`` so that the server
+            embeds a text query with the same model.
+        windows: how a recording was sampled, recorded beside the model.
+
+    Returns:
+        The number of vectors stored. An existing table of the same name is replaced.
+    """
+    duckdb = _require_duckdb()
+    import numpy as np
+    if not _IDENT.match(name):
+        raise ValueError(f"name {name!r} is not a plain identifier")
+    vectors = np.asarray(vectors, dtype=np.float32)
+    keys = [str(k) for k in keys]
+    if vectors.ndim != 2 or len(keys) != len(vectors):
+        raise ValueError("vectors must be (n, dim) with one key per row")
+    dim = vectors.shape[1]
+    db = Path(db)
+    con = duckdb.connect(str(db))
+    try:
+        fd, tmp = tempfile.mkstemp(suffix=".jsonl", dir=db.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                for k, v in zip(keys, vectors):
+                    fh.write(json.dumps({key: k, "vec": [round(float(x), 6) for x in v]}) + "\n")
+            con.execute(f"CREATE OR REPLACE TABLE {name}_vectors AS SELECT {key}, "
+                        f"CAST(vec AS FLOAT[{dim}]) AS vec FROM read_json(?, "
+                        f"format='newline_delimited', columns={{'{key}': 'VARCHAR', "
+                        f"'vec': 'FLOAT[]'}})", [tmp])
+        finally:
+            os.unlink(tmp)
+        con.execute("CREATE TABLE IF NOT EXISTS embedding_models (name VARCHAR PRIMARY KEY, "
+                    "model VARCHAR, dim INTEGER, windows VARCHAR, n INTEGER)")
+        con.execute("INSERT OR REPLACE INTO embedding_models VALUES (?, ?, ?, ?, ?)",
+                    [name, model, dim, windows, len(keys)])
+        con.execute(f'COMMENT ON COLUMN {name}_vectors.vec IS '
+                    f'{_literal(f"unit vector of {dim} values from {model or name}; the dot product of two is their cosine similarity. Search it with the similar tool, not by hand")}')
+    finally:
+        con.close()
+    return len(keys)
+
+
+def similar(con, vector, k: int = 10, name: str = "clap", table: str = "recordings",
+            columns=None, where: str = "", key: str = "audio_sha256") -> dict:
+    """The ``k`` recordings whose vectors lie nearest ``vector``, by cosine similarity.
+
+    Args:
+        con: a connection from `connect`.
+        vector: a unit vector of the same model, from `musiscape.embed` for a text, or the vector
+            of another recording (`vector_of`).
+        k: how many to return.
+        name: the set of vectors (`add_embeddings`).
+        table: the table or view the recordings are described in.
+        columns: columns of ``table`` to return beside the similarity; by default whichever of
+            title, artist, album, genre, release_year and path it has.
+        where: an SQL condition on ``table``, as alias ``t``, to search within, such as
+            ``"t.genre = 'Jazz'"``.
+
+    Returns:
+        The result of `query`, ordered from the most similar.
+    """
+    import numpy as np
+    if not (_IDENT.match(name) and _IDENT.match(table) and _IDENT.match(key)):
+        raise ValueError("name, table and key must be plain identifiers")
+    v = np.asarray(vector, dtype=np.float32).ravel()
+    have = {r[0] for r in con.execute("SELECT column_name FROM duckdb_columns() "
+                                      "WHERE table_name = ?", [table]).fetchall()}
+    if columns is None:
+        columns = [c for c in ("title", "artist", "album", "genre", "release_year", "path")
+                   if c in have]
+    bad = [c for c in columns if c not in have]
+    if bad:
+        raise ValueError(f"no column {', '.join(bad)} in {table}")
+    cols = "".join(f', t."{c}"' for c in columns)
+    lit = "[" + ", ".join(f"{x:.7g}" for x in v) + f"]::FLOAT[{len(v)}]"
+    cond = f"WHERE {where}" if where.strip() else ""
+    sql = (f"SELECT t.{key}{cols}, round(CAST(array_cosine_similarity(e.vec, {lit}) AS DOUBLE), 4) AS similarity "
+           f"FROM {name}_vectors e JOIN {table} t USING ({key}) {cond} "
+           f"ORDER BY similarity DESC LIMIT {int(k)}")
+    return query(con, sql, max_rows=int(k))
+
+
+def vector_of(con, recording: str, name: str = "clap", key: str = "audio_sha256"):
+    """The stored vector of one recording, or None."""
+    import numpy as np
+    if not (_IDENT.match(name) and _IDENT.match(key)):
+        raise ValueError("name and key must be plain identifiers")
+    row = con.execute(f"SELECT vec FROM {name}_vectors WHERE {key} = ?", [recording]).fetchone()
+    return None if row is None else np.asarray(row[0], dtype=np.float32)

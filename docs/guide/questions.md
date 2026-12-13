@@ -83,6 +83,37 @@ claude mcp add collection -- musiscape-mcp --db /path/to/collection.duckdb
 Any client that speaks MCP can use it, including one in front of a local open model, so a
 private collection need not leave the machine.
 
+## Search by sound
+
+Questions about how recordings sound ("slow solo piano with a lot of reverb", "tracks like this
+one") need a description of the sound that text can be compared with. `musiscape.embed` gives
+each recording a CLAP vector: three 10-second windows at a quarter, a half and three quarters of
+the recording, embedded by `laion/larger_clap_general` and averaged. Install the extra first:
+
+```bash
+pip install "musiscape[embed]"
+```
+
+```python
+from musiscape import collection, embed
+
+e = embed.ClapEmbedder()                       # the GPU when there is one
+vec = embed.embed_recording(e, "track.flac", duration_s=241.0)
+collection.add_embeddings("collection.duckdb", keys, vectors, model=embed.MODEL)
+con = collection.connect("collection.duckdb")
+collection.similar(con, e.text("solo piano, slow and quiet")[0], k=10)
+collection.similar(con, collection.vector_of(con, key), where="t.genre = 'Jazz'")
+```
+
+With vectors in the database, `musiscape-mcp` offers a fourth tool, `similar`, which takes a
+description in words or the identifier of another recording, and an SQL condition to search
+within. A similarity is a distance in the model's space, not a listener's judgement; compare it
+between results rather than read it alone.
+
+`ClapEmbedder` refuses a model whose logit scale is that of an untrained one. LAION's music-only
+model, `laion/larger_clap_music`, is such a case on Hugging Face: it scores every clip against
+every text near zero, with transformers 4 and 5 alike.
+
 ## Which model
 
 A local model keeps a private collection on the machine. Qwen 3 14B through Ollama is the
