@@ -49,6 +49,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); the
 - `extract_collection` and `musiscape extract` resume after an interruption: every finished track is appended to `features.partial.jsonl` and flushed to disk at once, a rerun extracts only the tracks not yet saved (or whose file or settings changed), and the run stops, keeping what it has, when the collection folder disappears. `features.json` is written in one step at the end (2026-12-10).
 
 ### Changed
+- `musiscape-mcp`'s instructions warn that a lookup table can hold several rows per recording, so that a join repeats it, and say to count recordings with `count(DISTINCT audio_sha256)` or a view's one-row-per-recording columns. A local model counted AcoustID rows instead of recordings (31,052 for 8,164) until it was told (2026-12-13).
 - The default key profile is Temperley's (2007), not Krumhansl and Kessler's: `features.KEY_PROFILE` is "temperley", and `key`, `key_conf`, the windowed keys, the time-course keys and the keyscape all change when a recording is analysed again. On 817 classical recordings whose title names their key it gave that key for 56% against 42%; `profile="krumhansl"` keeps the old estimate (2026-12-13).
 - `timecourse.key_from_chroma` calls `features.estimate_key`, so the key has one implementation; `features.estimate_key` returns `("C major", 0.0)` for a flat chroma, as `key_from_chroma` did (2026-12-13).
 

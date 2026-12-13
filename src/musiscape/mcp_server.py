@@ -37,8 +37,10 @@ how many recordings each number rests on. Say when a question cannot be answered
 
 A missing tag is NULL. Leave NULL out when ranking or finding the commonest value, unless the
 question is about what is missing. Where a view joins `recordings` to other tables, query the
-view: it holds every column of `recordings` and the joined ones. Look for a table of failures
-or exclusions before answering a question about them.
+view: it holds every column of `recordings` and the joined ones. A lookup table can hold several
+rows per recording, so a join can repeat a recording: count recordings with
+count(DISTINCT audio_sha256), or use a view's one-row-per-recording columns. Look for a table of
+failures or exclusions before answering a question about them.
 
 The column comments say what each measurement is and when it can be trusted. Answer the
 question as asked, without filters it does not ask for, and mention a caveat from the comments
