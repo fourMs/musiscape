@@ -36,6 +36,7 @@ nav:
       - Time-course & foreground: guide/timecourse.md
       - Visual thumbnails & posters: guide/thumbnails.md
       - Schaeffer cards (TARTYP & TARSOM): guide/schaeffer.md
+      - Questions to a collection: guide/questions.md
   - API reference: api.md
 
 plugins:

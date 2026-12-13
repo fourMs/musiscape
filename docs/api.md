@@ -36,6 +36,12 @@
 
 ::: musiscape.stability
 
+## Collection database and questions
+
+::: musiscape.collection
+
+::: musiscape.mcp_server
+
 ## Corpus statistics
 
 ::: musiscape.corpus

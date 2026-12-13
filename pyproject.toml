@@ -27,9 +27,11 @@ dependencies = [
 tags = ["mutagen>=1.46"]
 transcribe = ["piano_transcription_inference>=0.0.5", "torch"]  # the package imports torch without declaring it
 tagging = ["ambiscape[ml]>=0.50"]
+qa = ["duckdb>=1.1", "mcp>=2.0"]  # collection database and its MCP server
 
 [project.scripts]
 musiscape = "musiscape.cli:main"
+musiscape-mcp = "musiscape.mcp_server:main"
 
 [tool.setuptools.dynamic]
 version = { attr = "musiscape.__version__" }

@@ -95,3 +95,9 @@ musiscape categorize  ~/Music/my-collection -k 6
 musiscape thumbnails  ~/Music/my-collection --style combo
 musiscape sonic       ~/Music/my-collection
 ```
+
+## The MCP server
+
+`musiscape-mcp --db collection.duckdb` serves a database written by `collection.build_database`
+to an MCP client over stdio, read-only; it needs the `qa` extra.
+[Questions to a collection](guide/questions.md) describes the tools it offers.

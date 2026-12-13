@@ -19,6 +19,7 @@ Optional extras:
 pip install "musiscape[tags]"        # mutagen, for metadata-tag support (planned)
 pip install "musiscape[transcribe]"  # piano_transcription_inference and torch, for piano transcription
 pip install "musiscape[tagging]"     # ambiscape[ml], for concert segmentation with PANNs
+pip install "musiscape[qa]"          # duckdb and mcp, for the collection database and its MCP server
 ```
 
 ## Development install
