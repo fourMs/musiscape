@@ -103,3 +103,30 @@ category 2 (15): centroid_hz +1.4, zcr +1.2, flatness +1.0
 
 That reads as "bright, noisy, inharmonic": the textural tracks, wherever
 their album membership put them. A category is never only "cluster 3".
+
+### Categories of sound
+
+`categorize.cluster_vectors(vectors, k=20)` groups recordings by their embedding vectors, such
+as CLAP vectors (`musiscape.embed`), instead of by named features: spherical k-means, so that
+nearness is cosine similarity. `k` is given, since on a large collection the number is a choice
+of how coarse the categories should be. Each category can be named by words and by tags:
+
+```python
+from musiscape import categorize, embed
+
+e = embed.ClapEmbedder()
+names = ["jazz", "rock", "classical", "hip hop"]
+r = categorize.cluster_vectors(vectors, 20, names=names,
+                               name_vectors=e.text([f"{n} music" for n in names]),
+                               tags=main_genre_per_recording)
+r["clusters"][0]["names"], r["clusters"][0]["tags"]
+```
+
+`names` are the words whose text vectors lie nearest the category's centre; `tags` are the most
+common tags among its members, with their share, which says how mixed the category is. Some words
+lie near every centre and then name every mixed category; with `relative=True` the words are
+ranked by their cosine to this centre minus their mean cosine to all centres, which names what
+sets a category apart. On a collection of 31,664 CD tracks in 20 categories, CLAP's first name
+was the most common genre tag for 8 categories, against 1 when names were paired with another
+category's tags. Ranking relative left that count at 8, and moved the first name of the
+category tagged mostly pop from "world music" to "pop".
