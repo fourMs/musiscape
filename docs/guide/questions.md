@@ -196,6 +196,18 @@ neighbours shared the genre tag, against 66% in 512 dimensions and 14% shuffled;
 neighbours from other albums, and 41% of neighbours were kept. The coordinates are cached in
 `coords.npz` and reused while the recordings are the same.
 
+Three tools on the page go beyond colour. Album outlines draw the hull of every group of 3 or
+more recordings, and a click outlines the clicked recording's own; `group_spread` puts a number
+on them, the median spread of a group against random sets of the same size. A group larger than
+`max_group` (100) is no group, since such a folder is a placeholder of the ripping software
+("Unknown Album") or several albums, not one. On the CD collection the 2,223 albums spread 0.24
+times as much as random sets. A year slider, with a play button, shows only the recordings
+released up to a year and marks that year's. A sound path joins two recordings by a chain of
+near neighbours in the full space: `neighbour_graph` stores each recording's 10 nearest by
+cosine in the page, and `sound_path` (run in the browser too) finds the chain with the least sum
+of squared steps, which prefers many small steps to a few large jumps. Each step of the path
+plays on a click. `path_k=0` leaves the graph out and the page smaller.
+
 ## Which model
 
 A local model keeps a private collection on the machine. Qwen 3 14B through Ollama is the

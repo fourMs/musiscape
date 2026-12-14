@@ -22,6 +22,13 @@
           padding: 10px 12px; max-width: 440px; display: none; z-index: 2; }
   #info audio { width: 100%; margin-top: 6px; }
   .dim { color: #666; }
+  #bar label { white-space: nowrap; }
+  #yearbox { display: none; align-items: center; gap: 6px; }
+  #year { width: 160px; }
+  #steps { margin: 6px 0 0; padding-left: 20px; max-height: 40vh; overflow: auto; }
+  #steps li { cursor: pointer; }
+  #steps li:hover { text-decoration: underline; }
+  button { font: inherit; padding: 2px 8px; }
   #help { position: fixed; left: 12px; top: 56px; color: #777; font-size: 12px; z-index: 1; }
 </style>
 </head>
@@ -30,15 +37,19 @@
   <strong>__TITLE__</strong>
   <input id="q" type="search" placeholder="Search title, artist, album">
   <label>Colour <select id="mode"></select></label>
+  <label id="albumbox"><input id="albums" type="checkbox"> Album outlines</label>
+  <span id="yearbox"><label><input id="yearon" type="checkbox"> Up to year</label>
+    <input id="year" type="range"> <span id="yearlab"></span> <button id="play" type="button">Play</button></span>
   <span id="count"></span>
 </div>
 <canvas id="c"></canvas>
 <div id="legend"></div>
 <div id="tip"></div>
 <div id="info"></div>
-<div id="help">Scroll to zoom, drag to pan, click a point for its details. Near means near in the vectors the map was made from; the axes and the distances between islands mean nothing.</div>
+<div id="help">Scroll to zoom, drag to pan, click a point for its details, its album's outline and a sound path from or to it. Near means near in the vectors the map was made from; the axes and the distances between islands mean nothing.</div>
 <script>
-const D = __DATA__;            // [x, y, title, artist, album, year, mainGenre, genres, tempo, pulse, key, path]
+const D = __DATA__;            // [x, y, title, artist, album, year, mainGenre, genres, tempo, pulse, key, path, group]
+const GRAPH = __GRAPH__;        // {i, d, k}: k nearest neighbours per recording in the full space, or null
 const GENRES = __GENRES__;
 const ROOT = __ROOT__;          // folder the paths are relative to, or null
 const PAL = __PALETTE__;
@@ -49,6 +60,8 @@ const cv = document.getElementById("c"), ctx = cv.getContext("2d");
 let W, H, dpr = window.devicePixelRatio || 1;
 let scale, ox, oy;             // screen = data * scale + offset
 let mode = MODES[0] || "none", query = "", hidden = new Set(), hit = null;
+let albumsOn = false, yearMax = null, pathFrom = null, pathTo = null, path = [];
+D.forEach((d, i) => d.push(i));  // d[13]: the row, for the path search
 
 function resize() {
   W = window.innerWidth; H = window.innerHeight - 44;
@@ -100,6 +113,62 @@ function buildLegend() {
   });
 }
 
+// album outlines: the convex hull of each group's points, in data coordinates
+const GROUPS = new Map();
+D.forEach(d => { if (d[12] >= 0) { if (!GROUPS.has(d[12])) GROUPS.set(d[12], []); GROUPS.get(d[12]).push(d); } });
+function hull(pts) {
+  const p = pts.map(d => [d[0], d[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.slice().reverse()) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+const HULLS = new Map([...GROUPS].map(([g, pts]) => [g, hull(pts)]));
+function strokeHull(h) {
+  if (h.length < 2) return;
+  ctx.beginPath(); h.forEach(([x, y], i) => { const X = x * scale + ox, Y = y * scale + oy; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+  ctx.closePath(); ctx.stroke();
+}
+function mainOf(pts) { const n = {}; pts.forEach(d => n[d[6]] = (n[d[6]] || 0) + 1); return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; }
+
+// time-lapse by release year
+const YEARS = D.map(d => d[5]).filter(Boolean);
+const Y0 = YEARS.length ? Math.max(1950, Math.min(...YEARS)) : null, Y1 = YEARS.length ? Math.max(...YEARS) : null;
+function inYear(d) { return yearMax === null || (d[5] && d[5] <= yearMax); }
+
+// sound path: Dijkstra over the symmetric neighbour graph, each step costing its distance squared
+let ADJ = null;
+function adjacency() {
+  if (ADJ) return ADJ;
+  ADJ = D.map(() => new Map());
+  for (let r = 0; r < D.length; r++) for (let j = 0; j < GRAPH.k; j++) {
+    const n = GRAPH.i[r * GRAPH.k + j], c = GRAPH.d[r * GRAPH.k + j] ** 2;
+    if (!(ADJ[r].get(n) <= c)) { ADJ[r].set(n, c); ADJ[n].set(r, c); }
+  }
+  return ADJ;
+}
+function search(a, b) {
+  const adj = adjacency(), best = new Float64Array(D.length).fill(Infinity), prev = new Int32Array(D.length).fill(-1);
+  const heap = [[0, a]]; best[a] = 0;
+  const push = x => { heap.push(x); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0;
+    for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  while (heap.length) {
+    const [c, i] = pop(); if (i === b) break; if (c > best[i]) continue;
+    for (const [j, w] of adj[i]) if (c + w < best[j]) { best[j] = c + w; prev[j] = i; push([c + w, j]); }
+  }
+  if (best[b] === Infinity) return [];
+  const out = [b]; while (out[out.length - 1] !== a) out.push(prev[out[out.length - 1]]);
+  return out.reverse();
+}
+function setPath(which, d) {
+  if (which === "from") pathFrom = d[13]; else pathTo = d[13];
+  path = pathFrom !== null && pathTo !== null ? search(pathFrom, pathTo) : [];
+  showInfo(d); draw();
+}
+
 function matches(d) {
   if (!query) return true;
   return (d[2] + " " + d[3] + " " + d[4]).toLowerCase().includes(query);
@@ -116,30 +185,58 @@ function draw() {
     for (const d of D) {
       if (order(d) !== pass) continue;
       const cat = category(d);
-      if (hidden.has(cat)) continue;
+      if (hidden.has(cat) || !inYear(d)) continue;
       const x = d[0] * scale + ox, y = d[1] * scale + oy;
       if (x < -5 || y < -5 || x > W + 5 || y > H + 5) continue;
       const m = matches(d);
       if (query && !m) { ctx.fillStyle = "rgba(200,200,200,0.25)"; ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2); continue; }
       ctx.fillStyle = COLOURS[cat] || GREY;
       ctx.globalAlpha = query ? 1 : 0.75;
-      ctx.beginPath(); ctx.arc(x, y, query ? r + 1.5 : r, 0, 6.283); ctx.fill();
+      const now = yearMax !== null && d[5] === yearMax;
+      ctx.beginPath(); ctx.arc(x, y, query || now ? r + 1.5 : r, 0, 6.283); ctx.fill();
+      if (now) { ctx.globalAlpha = 1; ctx.strokeStyle = "#000"; ctx.lineWidth = 0.6; ctx.stroke(); }
       shown++;
     }
   }
   ctx.globalAlpha = 1;
+  if (albumsOn) {
+    ctx.lineWidth = 0.6; ctx.globalAlpha = 0.3;
+    for (const [g, h] of HULLS) {
+      const pts = GROUPS.get(g); if (!pts.some(inYear)) continue;
+      ctx.strokeStyle = mode === "genre" ? (COLOURS[mainOf(pts)] || GREY) : "#666"; strokeHull(h);
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (hit && hit[12] >= 0) {
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); strokeHull(HULLS.get(hit[12])); ctx.setLineDash([]);
+    for (const d of GROUPS.get(hit[12])) { ctx.beginPath(); ctx.arc(d[0] * scale + ox, d[1] * scale + oy, r + 2, 0, 6.283); ctx.stroke(); }
+  }
+  if (path.length) {
+    ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath();
+    path.forEach((i, n) => { const X = D[i][0] * scale + ox, Y = D[i][1] * scale + oy; n ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+    ctx.stroke();
+    path.forEach((i, n) => { const X = D[i][0] * scale + ox, Y = D[i][1] * scale + oy;
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(X, Y, 7, 0, 6.283); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#111"; ctx.font = "10px system-ui"; ctx.textAlign = "center"; ctx.fillText(n + 1, X, Y + 3.5); });
+  }
+  for (const [i, lab] of [[pathFrom, "start"], [pathTo, "end"]]) if (i !== null && !path.length) {
+    const X = D[i][0] * scale + ox, Y = D[i][1] * scale + oy;
+    ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X, Y, 8, 0, 6.283); ctx.stroke();
+    ctx.fillStyle = "#111"; ctx.font = "11px system-ui"; ctx.textAlign = "left"; ctx.fillText(lab, X + 10, Y + 4);
+  }
   if (hit) {
     const x = hit[0] * scale + ox, y = hit[1] * scale + oy;
     ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 6.283); ctx.stroke();
   }
   document.getElementById("count").textContent =
-    `${shown.toLocaleString("en-GB")} of ${D.length.toLocaleString("en-GB")} recordings in view`;
+    `${shown.toLocaleString("en-GB")} of ${D.length.toLocaleString("en-GB")} recordings in view` +
+    (yearMax !== null ? `, released up to ${yearMax}` : "");
 }
 
 function nearest(px, py) {
   let best = null, bd = 64;
   for (const d of D) {
-    if (hidden.has(category(d)) || (query && !matches(d))) continue;
+    if (hidden.has(category(d)) || !inYear(d) || (query && !matches(d))) continue;
     const dx = d[0] * scale + ox - px, dy = d[1] * scale + oy - py, q = dx * dx + dy * dy;
     if (q < bd) { bd = q; best = d; }
   }
@@ -152,21 +249,38 @@ function describe(d) {
          `${esc(d[7]) || "no genre tag"}${d[8] ? " · " + d[8] + " BPM" : ""}${d[10] ? " · " + esc(d[10]) : ""}</span>`;
 }
 
+function showInfo(d) {
+  const info = document.getElementById("info");
+  if (!d) { info.style.display = "none"; return; }
+  let player = "";
+  if (ROOT && d[11]) {
+    const src = "file://" + ROOT.split("/").map(encodeURIComponent).join("/") + "/" + d[11].split("/").map(encodeURIComponent).join("/");
+    player = `<audio controls autoplay src="${src}"></audio><div class="dim" style="font-size:12px">Plays when ${esc(ROOT)} is reachable.</div>`;
+  } else if (d[11]) player = `<div class="dim" style="font-size:12px">${esc(d[11])}</div>`;
+  let album = d[12] >= 0 ? `<div class="dim" style="font-size:12px">${GROUPS.get(d[12]).length} recordings in its album outline</div>` : "";
+  let tools = "";
+  if (GRAPH) {
+    tools = `<div style="margin-top:6px"><button id="pfrom" type="button">Path from here</button> <button id="pto" type="button">Path to here</button>` +
+            (pathFrom !== null || pathTo !== null ? ` <button id="pclear" type="button">Clear path</button>` : "") + `</div>`;
+    if (pathFrom !== null && pathTo !== null)
+      tools += path.length ? `<ol id="steps">${path.map(i => `<li data-i="${i}">${esc(D[i][2]) || "untitled"} <span class="dim">${esc(D[i][3])}</span></li>`).join("")}</ol>`
+                           : `<div class="dim">No chain of neighbours joins the two.</div>`;
+  }
+  info.innerHTML = describe(d) + album + player + tools;
+  info.style.display = "block";
+  if (GRAPH) {
+    document.getElementById("pfrom").onclick = () => setPath("from", d);
+    document.getElementById("pto").onclick = () => setPath("to", d);
+    const c = document.getElementById("pclear"); if (c) c.onclick = () => { pathFrom = pathTo = null; path = []; showInfo(d); draw(); };
+    info.querySelectorAll("#steps li").forEach(li => li.onclick = () => { hit = D[+li.dataset.i]; showInfo(hit); draw(); });
+  }
+}
+
 let drag = null, moved = false;
 cv.addEventListener("mousedown", e => { drag = [e.clientX, e.clientY, ox, oy]; moved = false; });
 window.addEventListener("mouseup", e => {
   if (drag && !moved) {
-    const d = nearest(e.clientX, e.clientY - 44); hit = d; draw();
-    const info = document.getElementById("info");
-    if (d) {
-      let player = "";
-      if (ROOT && d[11]) {
-        const src = "file://" + ROOT.split("/").map(encodeURIComponent).join("/") + "/" + d[11].split("/").map(encodeURIComponent).join("/");
-        player = `<audio controls autoplay src="${src}"></audio><div class="dim" style="font-size:12px">Plays when ${esc(ROOT)} is reachable.</div>`;
-      } else if (d[11]) player = `<div class="dim" style="font-size:12px">${esc(d[11])}</div>`;
-      info.innerHTML = describe(d) + player;
-      info.style.display = "block";
-    } else info.style.display = "none";
+    const d = nearest(e.clientX, e.clientY - 44); hit = d; draw(); showInfo(d);
   }
   drag = null;
 });
@@ -194,6 +308,23 @@ window.addEventListener("resize", resize);
 const sel = document.getElementById("mode");
 for (const m of MODES) { const o = document.createElement("option"); o.value = m; o.textContent = MODE_NAMES[m]; sel.appendChild(o); }
 if (!MODES.length) sel.parentElement.style.display = "none";
+document.getElementById("albums").addEventListener("change", e => { albumsOn = e.target.checked; draw(); });
+if (!GROUPS.size) document.getElementById("albumbox").style.display = "none";
+if (Y0 !== null) {
+  const yr = document.getElementById("year"), on = document.getElementById("yearon"), lab = document.getElementById("yearlab");
+  document.getElementById("yearbox").style.display = "flex";
+  yr.min = Y0; yr.max = Y1; yr.value = Y1; lab.textContent = Y1;
+  const apply = () => { yearMax = on.checked ? +yr.value : null; lab.textContent = yr.value; draw(); };
+  yr.addEventListener("input", () => { on.checked = true; apply(); });
+  on.addEventListener("change", apply);
+  let timer = null;
+  document.getElementById("play").onclick = e => {
+    if (timer) { clearInterval(timer); timer = null; e.target.textContent = "Play"; return; }
+    on.checked = true; if (+yr.value >= Y1) yr.value = Y0; apply(); e.target.textContent = "Pause";
+    timer = setInterval(() => { if (+yr.value >= Y1) { clearInterval(timer); timer = null; e.target.textContent = "Play"; return; }
+                                yr.value = +yr.value + 1; apply(); }, 350);
+  };
+}
 buildLegend(); resize();
 </script>
 </body>

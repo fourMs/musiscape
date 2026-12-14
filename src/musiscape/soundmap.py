@@ -90,7 +90,8 @@ def neighbour_check(vectors, xy, labels=None, groups=None, *, k: int = 10,
         xy: the map, (n, 2), from `project`.
         labels: optional label per recording, such as the main genre; ``None`` or ``""``
             marks a recording without one, left out of the label measures.
-        groups: optional group per recording, such as the album folder.
+        groups: optional group per recording, such as the album folder; ``None`` marks a
+            recording that belongs to no group.
         k: neighbours counted.
         sample: recordings sampled for the neighbours-kept and same-group measures.
         seed: random state of the sample and of the shuffled control.
@@ -122,8 +123,10 @@ def neighbour_check(vectors, xy, labels=None, groups=None, *, k: int = 10,
            "kept": float(np.mean([len(set(p) & set(q)) / k for p, q in zip(a, b)]))}
     if groups is not None:
         # one string per group, so that a tuple of columns stays a single value
-        g = np.asarray(["\x1f".join(map(str, x)) if isinstance(x, tuple) else str(x)
-                        for x in groups], dtype=object)
+        # a recording without a group is a group of its own, never a neighbour's
+        g = np.asarray(["\x00%d" % i if x is None else
+                        "\x1f".join(map(str, x)) if isinstance(x, tuple) else str(x)
+                        for i, x in enumerate(groups)], dtype=object)
         out["same_group"] = float((g[b] == g[sub][:, None]).mean())
     if labels is None:
         return out
@@ -150,6 +153,102 @@ def neighbour_check(vectors, xy, labels=None, groups=None, *, k: int = 10,
             out["label_other_groups"] = float(np.mean(agree))
             out["n_other_groups"] = len(agree)
     return out
+
+
+def group_spread(xy, groups, *, min_size: int = 3, seed: int = 0) -> dict:
+    """How tightly the groups of a map, such as albums, sit together, against chance.
+
+    Args:
+        xy: the map, (n, 2).
+        groups: a group per recording; ``None`` leaves a recording out. Tuples name a group
+            by several columns.
+        min_size: smallest group measured.
+        seed: random state of the control.
+
+    Returns:
+        A dict with ``n_groups``, ``median_spread`` (the median over groups of the mean
+        distance of the members to their centre), ``median_random`` (the same for one random
+        set of recordings of each group's size) and ``ratio``, the first over the second: near 1
+        when groups are scattered like random sets, near 0 when each forms a tight island.
+        Empty when no group reaches ``min_size``.
+    """
+    xy = np.asarray(xy, dtype=np.float64)
+    keyed = {}
+    for i, gv in enumerate(groups):
+        if gv is None:
+            continue
+        keyed.setdefault("\x1f".join(map(str, gv)) if isinstance(gv, tuple) else str(gv), []).append(i)
+    members = [np.asarray(v) for v in keyed.values() if len(v) >= min_size]
+    if not members:
+        return {}
+    rng = np.random.default_rng(seed)
+    spread = lambda idx: float(np.linalg.norm(xy[idx] - xy[idx].mean(0), axis=1).mean())
+    own = [spread(m) for m in members]
+    rand = [spread(rng.choice(len(xy), size=len(m), replace=False)) for m in members]
+    med, medr = float(np.median(own)), float(np.median(rand))
+    return {"n_groups": len(members), "median_spread": med, "median_random": medr,
+            "ratio": med / medr if medr else None}
+
+
+def neighbour_graph(vectors, k: int = 10) -> tuple[np.ndarray, np.ndarray]:
+    """The ``k`` nearest neighbours of every vector by cosine, as the edges of a sound graph.
+
+    Returns:
+        ``(index, distance)``, each (n, k): the neighbours of row ``i`` and their cosine
+        distances, nearest first, the row itself left out.
+    """
+    _require("sklearn")
+    from sklearn.neighbors import NearestNeighbors
+    X = np.asarray(vectors, dtype=np.float32)
+    k = min(k, len(X) - 1)
+    d, idx = NearestNeighbors(n_neighbors=k + 1, metric="cosine").fit(X).kneighbors(X)
+    return idx[:, 1:].astype(np.int32), d[:, 1:].astype(np.float32)
+
+
+def sound_path(index, distance, start: int, end: int) -> list[int]:
+    """A chain of near neighbours from one recording to another.
+
+    The graph is `neighbour_graph`, made symmetric, and each step costs its cosine distance
+    squared, so that many small steps are preferred to a few large jumps: the path moves
+    through sounds in between rather than across the gaps. The page `collection_map` writes
+    runs the same search in the browser.
+
+    Returns:
+        The rows from ``start`` to ``end``, both included; empty when no chain joins them.
+    """
+    import heapq
+    index = np.asarray(index)
+    distance = np.asarray(distance, dtype=np.float64)
+    n = len(index)
+    adj = [dict() for _ in range(n)]
+    for i in range(n):
+        for j, dij in zip(index[i], distance[i]):
+            c = dij * dij
+            j = int(j)
+            if c < adj[i].get(j, np.inf):
+                adj[i][j] = c
+                adj[j][i] = c
+    best = {start: 0.0}
+    prev = {}
+    heap = [(0.0, start)]
+    while heap:
+        c, i = heapq.heappop(heap)
+        if i == end:
+            break
+        if c > best.get(i, np.inf):
+            continue
+        for j, w in adj[i].items():
+            cj = c + w
+            if cj < best.get(j, np.inf):
+                best[j] = cj
+                prev[j] = i
+                heapq.heappush(heap, (cj, j))
+    if end not in best:
+        return []
+    path = [end]
+    while path[-1] != start:
+        path.append(prev[path[-1]])
+    return path[::-1]
 
 
 def main_labels(values, n_named: int = 14) -> tuple[list[str], list[str]]:
@@ -180,7 +279,7 @@ def collection_map(db, out, *, name: str = "clap", table: str | None = None,
                    label_column: str = "genres", group_column="album",
                    audio_root: str | None = None, title: str = "Collection map",
                    perplexity: float = 50, seed: int = 0, n_named: int = 14,
-                   key: str = "audio_sha256") -> dict:
+                   key: str = "audio_sha256", path_k: int = 10, max_group: int = 100) -> dict:
     """Map a collection database by its stored vectors, check the map and write the page.
 
     Args:
@@ -200,9 +299,15 @@ def collection_map(db, out, *, name: str = "clap", table: str | None = None,
         perplexity, seed: passed to `project`.
         n_named: labels named in the colours (`main_labels`).
         key: the recording identifier shared by the vectors and the table.
+        max_group: a group with more recordings than this is no group: such a folder is a
+            placeholder of the ripping software ("Unknown Album") or a collection of albums, not
+            one album. The default sits above the largest box sets on one disc folder.
+        path_k: neighbours per recording in the graph the page searches for a sound path
+            (`neighbour_graph`, `sound_path`); 0 leaves the path out and the page smaller.
 
     Returns:
-        The check (`neighbour_check`) with the named labels and the paths written:
+        The check (`neighbour_check`, with ``group_spread`` when there are groups) with the
+        named labels and the paths written:
         ``coords.npz`` (identifiers and coordinates; reused when the identifiers match),
         ``map.html``, ``map.png`` and ``map-check.json``.
     """
@@ -254,14 +359,21 @@ def collection_map(db, out, *, name: str = "clap", table: str | None = None,
         labels, named = [""] * len(meta), []
     groups = ([m.get(gcols[0]) if len(gcols) == 1 else tuple(m.get(c) for c in gcols)
                for m in meta] if has_groups else None)
+    if groups is not None:
+        size = Counter(groups)
+        groups = [None if size[gv] > max_group else gv for gv in groups]
     check = neighbour_check(X, xy, labels if named else None, groups, seed=seed)
+    if groups is not None:
+        check["group_spread"] = group_spread(xy, groups, seed=seed)
+    graph = neighbour_graph(X, k=path_k) if path_k else None
     check.update(named=named, label_column=label_column if named else None,
                  group_column=list(gcols) if groups is not None else None,
                  perplexity=perplexity, vectors=name)
     (out / "map-check.json").write_text(json.dumps(check, indent=1))
     _write_png(xy, labels, named, out / "map.png", f"{len(xy):,} recordings placed by their "
                f"{name} vectors (t-SNE)" + (f", coloured by {label_column}" if named else ""))
-    _write_html(xy, meta, labels, named, out / "map.html", title, audio_root)
+    _write_html(xy, meta, labels, named, out / "map.html", title, audio_root,
+                groups, graph)
     check["files"] = [str(out / f) for f in ("coords.npz", "map.html", "map.png", "map-check.json")]
     return check
 
@@ -300,11 +412,16 @@ def _num(v, nd=None):
     return round(f, nd) if nd else round(f)
 
 
-def _write_html(xy, meta, labels, named, path, title, audio_root):
+def _write_html(xy, meta, labels, named, path, title, audio_root, groups=None,
+                graph=None):
     lo, hi = xy.min(0), xy.max(0)
     span = float((hi - lo).max()) or 1.0
+    gid = {}
+    if groups is not None:
+        sizes = Counter(groups)
+        gid = {gv: i for i, gv in enumerate(gv for gv in sizes if gv is not None and sizes[gv] >= 3)}
     recs = []
-    for (x, y), m, lab in zip(xy, meta, labels):
+    for r, ((x, y), m, lab) in enumerate(zip(xy, meta, labels)):
         year = m.get("release_year", m.get("year"))
         pulse = m.get("has_pulse")
         recs.append([round(float((x - lo[0]) / span), 4),
@@ -314,7 +431,8 @@ def _write_html(xy, meta, labels, named, path, title, audio_root):
                      ", ".join(map(str, m["genres"])) if isinstance(m.get("genres"), list)
                      else str(m.get("genre") or ""),
                      _num(m.get("tempo_bpm")), None if pulse is None else bool(pulse),
-                     m.get("key") or "", m.get("path") or ""])
+                     m.get("key") or "", m.get("path") or "",
+                     gid.get(groups[r], -1) if groups is not None else -1])
     present = {"genre": bool(named),
                "decade": any(r[5] for r in recs), "tempo": any(r[8] is not None for r in recs),
                "mode": any(r[10] for r in recs), "pulse": any(r[9] is not None for r in recs)}
@@ -326,5 +444,8 @@ def _write_html(xy, meta, labels, named, path, title, audio_root):
                .replace("__GENRES__", json.dumps(named, ensure_ascii=False).replace("</", "<\\/"))
                .replace("__PALETTE__", json.dumps(PALETTE))
                .replace("__MODES__", json.dumps([m for m, ok in present.items() if ok]))
-               .replace("__ROOT__", json.dumps(audio_root)))
+               .replace("__ROOT__", json.dumps(audio_root))
+               .replace("__GRAPH__", "null" if graph is None else json.dumps(
+                   {"i": graph[0].ravel().tolist(), "d": np.round(graph[1].ravel(), 3).tolist(),
+                    "k": int(graph[0].shape[1])}, separators=(",", ":"))))
     Path(path).write_text(html, encoding="utf-8")

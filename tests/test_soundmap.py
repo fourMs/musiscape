@@ -88,6 +88,14 @@ def test_collection_map_writes_page_and_reuses_coordinates(tmp_path):
     assert len(data) == len(X) and all(0 <= d[0] <= 1 and 0 <= d[1] <= 1 for d in data)
     assert json.loads((out / "map-check.json").read_text())["n"] == len(X)
     assert (out / "map.png").stat().st_size > 0
+    assert c["group_spread"]["n_groups"] == 6 and c["group_spread"]["ratio"] < 1
+    graph = json.loads(re.search(r"const GRAPH = (\{.*?\});", html, re.S).group(1))
+    assert graph["k"] == 10 and len(graph["i"]) == len(X) * 10
+    assert {d[12] for d in data} == set(range(6))                # every album has an outline
+    big = soundmap.collection_map(db, tmp_path / "mbig", group_column="genre", max_group=5)
+    assert "same_group" in big and big["group_spread"] == {}      # groups of 20 are no groups
+    soundmap.collection_map(db, tmp_path / "m0", path_k=0)
+    assert "const GRAPH = null" in (tmp_path / "m0" / "map.html").read_text()
     two = soundmap.collection_map(db, out, group_column=("album", "genre"))
     assert two["group_column"] == ["album", "genre"] and "same_group" in two
     assert "same_group" not in soundmap.collection_map(db, out, group_column="nope")
@@ -111,3 +119,33 @@ def test_cli_map(tmp_path, capsys):
     cli.main(["map", str(db)])
     assert (tmp_path / "map" / "map.html").exists()
     assert "neighbours kept" in capsys.readouterr().out
+
+
+def test_group_spread_against_random_sets():
+    X, labels, groups = _clusters()
+    xy = soundmap.project(X, seed=0)
+    by_genre = soundmap.group_spread(xy, list(labels))
+    assert by_genre["n_groups"] == 3 and by_genre["ratio"] < 0.5
+    # groups that ignore the map spread like random sets
+    shuffled = soundmap.group_spread(xy, list(np.random.default_rng(0).permutation(labels)))
+    assert 0.8 < shuffled["ratio"] < 1.2
+    assert soundmap.group_spread(xy, [None] * len(xy)) == {}
+    # recordings without a group are not one shared group
+    none = soundmap.neighbour_check(X, xy, None, [None] * len(xy))
+    assert none["same_group"] == 0
+
+
+def test_sound_path_takes_small_steps():
+    # points on a line, plus one far point that is a neighbour of both ends
+    t = np.linspace(0, 1, 30)
+    X = np.c_[np.cos(t), np.sin(t)].astype(np.float32)
+    idx, dist = soundmap.neighbour_graph(X, k=3)
+    assert idx.shape == (30, 3) and (idx != np.arange(30)[:, None]).all()
+    assert (np.diff(dist, axis=1) >= 0).all()
+    p = soundmap.sound_path(idx, dist, 0, 29)
+    assert p == list(range(30))                                   # every step to the next point
+    assert soundmap.sound_path(idx, dist, 5, 5) == [5]
+    # two separate islands have no path
+    Y = np.vstack([X[:10], -X[:10]])
+    i2, d2 = soundmap.neighbour_graph(Y, k=3)
+    assert soundmap.sound_path(i2, d2, 0, 15) == []
