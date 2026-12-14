@@ -29,10 +29,13 @@ exist.
 | `pdf` | summary table of every track's estimates, then a page of figures per track | `report.pdf` |
 | `transcribe` | transcribes the piano in every recording of a folder to note events (optional extra `musiscape[transcribe]`; the 170 MB model downloads on first use) | `<name>_notes.csv` (onset, offset, MIDI pitch, velocity), `<name>_notes.mid`, `<name>_notes_1hz.csv` |
 | `timecourse` | the per-second time-course of every recording in a folder: chroma and windowed keys, harmonic change, tempogram with pulse clarity, timbre, register, timbre novelty | `<name>_timecourse.csv`, `<name>_keys.csv`, and the chromagram, tempogram and time-course figures with raw strips |
+| `map` | a 2-D map of a collection database by its stored vectors (t-SNE), with a check of the neighbours it keeps (extra `musiscape[map]`; `--vectors`, `--audio-root`, `--title`) | `map.html`, `map.png`, `map-check.json`, `coords.npz` in `<database folder>/map/` |
 
 `extract` runs first inside any verb that needs features, so the verbs above it in the table can
 be run on their own. `probe`, `thumbnails`, `poster` and `sonic` do not need `features.json` to
 exist, though `thumbnails` uses it if it is there.
+
+`map` reads a collection database rather than a folder: `musiscape map collection.duckdb`.
 
 `segment`, `timecourse` and `transcribe` are the exceptions to the collection rule. They read a folder of *recordings*, not a
 collection, because a folder of camera files holds no audio files at all. What `segment` writes is a

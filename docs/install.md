@@ -21,6 +21,7 @@ pip install "musiscape[transcribe]"  # piano_transcription_inference and torch, 
 pip install "musiscape[tagging]"     # ambiscape[ml], for concert segmentation with PANNs
 pip install "musiscape[qa]"          # duckdb and mcp, for the collection database and its MCP server
 pip install "musiscape[embed]"       # torch and transformers, for CLAP search by sound and by words
+pip install "musiscape[map]"         # scikit-learn and duckdb, for the 2-D map of a collection
 ```
 
 ## Development install

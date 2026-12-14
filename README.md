@@ -51,6 +51,7 @@ categories, and the corpus extremes.
 | `segment` | finds the songs in a concert recording, labels every second of it, and writes one file per song |
 | `figures` | labelled chromagram and tempogram per track, at any pixel width |
 | `pdf` | one PDF: a summary table, then a page of figures per track |
+| `map` | a collection database drawn as one interactive page by its stored vectors (`musiscape[map]`) |
 
 A live recording is not a collection until it is cut into songs, which is what `segment` is for
 (video files included, since concerts usually arrive as video):

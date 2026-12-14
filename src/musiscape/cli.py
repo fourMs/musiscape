@@ -22,9 +22,10 @@ def main(argv=None):
     p.add_argument("verb", choices=["probe", "extract", "fingerprint",
                                     "landscape", "categorize", "report",
                                     "thumbnails", "poster", "sonic",
-                                    "segment", "figures", "pdf", "timecourse", "transcribe"])
+                                    "segment", "figures", "pdf", "timecourse", "transcribe", "map"])
     p.add_argument("folder", help="collection root (albums = subfolders); "
-                                  "for segment, timecourse and transcribe, a folder of recordings")
+                                  "for segment, timecourse and transcribe, a folder of recordings; "
+                                  "for map, a collection database")
     p.add_argument("-o", "--out", help="output folder (default <root>/analysis)")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--duration", type=float,
@@ -45,7 +46,28 @@ def main(argv=None):
                    help="segment --method panns: cpu, cuda or auto (default: ambiscape's, cpu)")
     p.add_argument("--setlist", default=None,
                    help="segment: running order (.docx table or .json) to align the songs to")
+    p.add_argument("--vectors", default="clap",
+                   help="map: the set of vectors in the database (default clap)")
+    p.add_argument("--audio-root", default=None,
+                   help="map: folder the database's paths are relative to, so a click plays the recording")
+    p.add_argument("--title", default=None, help="map: the page's title")
     args = p.parse_args(argv)
+
+    # map takes a collection database with stored vectors, not a folder.
+    if args.verb == "map":
+        from . import soundmap
+        db = Path(args.folder).expanduser().resolve()
+        out = (Path(args.out) if args.out else db.parent / "map").expanduser().resolve()
+        c = soundmap.collection_map(db, out, name=args.vectors, audio_root=args.audio_root,
+                                    title=args.title or f"{db.stem} map")
+        line = f"{c['n']} recordings; {100 * c['kept']:.0f}% of {c['k']} nearest neighbours kept"
+        if "label_map" in c:
+            line += (f"; same {c['label_column']} among neighbours {100 * c['label_map']:.0f}% "
+                     f"on the map, {100 * c['label_full']:.0f}% in full, "
+                     f"{100 * c['label_chance']:.0f}% shuffled")
+        print(line)
+        print(out / "map.html")
+        return
 
     # transcribe: piano note events per recording (optional extra), and the notes folded per second.
     if args.verb == "transcribe":

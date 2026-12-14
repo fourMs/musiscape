@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>__TITLE__</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; color: #222; background: #fbfbfa; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; height: 44px; display: flex; gap: 14px; align-items: center;
+         padding: 0 14px; background: #fff; border-bottom: 1px solid #ddd; z-index: 2; }
+  #bar input[type=search] { width: 280px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; }
+  #bar select { padding: 4px; }
+  #count { color: #666; }
+  canvas { position: fixed; top: 44px; left: 0; }
+  #legend { position: fixed; top: 56px; right: 12px; background: rgba(255,255,255,.92); border: 1px solid #ddd;
+            border-radius: 6px; padding: 8px 10px; max-height: 70vh; overflow: auto; z-index: 2; }
+  #legend div { cursor: pointer; white-space: nowrap; user-select: none; }
+  #legend div.off { opacity: .3; }
+  #legend span { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  #tip { position: fixed; pointer-events: none; background: #fff; border: 1px solid #ccc; border-radius: 4px;
+         padding: 6px 8px; max-width: 360px; display: none; z-index: 3; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  #info { position: fixed; left: 12px; bottom: 12px; background: #fff; border: 1px solid #ddd; border-radius: 6px;
+          padding: 10px 12px; max-width: 440px; display: none; z-index: 2; }
+  #info audio { width: 100%; margin-top: 6px; }
+  .dim { color: #666; }
+  #help { position: fixed; left: 12px; top: 56px; color: #777; font-size: 12px; z-index: 1; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <strong>__TITLE__</strong>
+  <input id="q" type="search" placeholder="Search title, artist, album">
+  <label>Colour <select id="mode"></select></label>
+  <span id="count"></span>
+</div>
+<canvas id="c"></canvas>
+<div id="legend"></div>
+<div id="tip"></div>
+<div id="info"></div>
+<div id="help">Scroll to zoom, drag to pan, click a point for its details. Near means near in the vectors the map was made from; the axes and the distances between islands mean nothing.</div>
+<script>
+const D = __DATA__;            // [x, y, title, artist, album, year, mainGenre, genres, tempo, pulse, key, path]
+const GENRES = __GENRES__;
+const ROOT = __ROOT__;          // folder the paths are relative to, or null
+const PAL = __PALETTE__;
+const MODES = __MODES__;
+const MODE_NAMES = {genre: "Genre tag", decade: "Release decade", tempo: "Tempo", mode: "Major or minor", pulse: "Steady pulse"};
+const GREY = "#9a9a9a", LIGHT = "#d0d0d0";
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W, H, dpr = window.devicePixelRatio || 1;
+let scale, ox, oy;             // screen = data * scale + offset
+let mode = MODES[0] || "none", query = "", hidden = new Set(), hit = null;
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight - 44;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  if (scale === undefined) { scale = Math.min(W, H) * 0.92; ox = (W - scale) / 2; oy = (H - scale) / 2; }
+  draw();
+}
+
+function decade(y) { return y ? Math.floor(y / 10) * 10 : null; }
+const DECADES = [...new Set(D.map(d => decade(d[5])).filter(v => v && v >= 1950))].sort();
+function lerp(a, b, t) { return a.map((v, i) => Math.round(v + (b[i] - v) * t)); }
+function ramp(t) {               // light yellow to dark blue
+  const s = [[255,224,120],[94,201,98],[33,145,140],[59,82,139],[68,1,84]];
+  t = Math.max(0, Math.min(1, t)) * (s.length - 1); const i = Math.min(Math.floor(t), s.length - 2);
+  const c = lerp(s[i], s[i + 1], t - i); return `rgb(${c})`;
+}
+
+function category(d) {
+  switch (mode) {
+    case "genre": return d[6];
+    case "decade": { const x = decade(d[5]); return x ? (x < 1950 ? "before 1950" : x + "s") : "unknown"; }
+    case "tempo": return d[8] == null ? "unknown" : d[8] < 80 ? "under 80" : d[8] < 100 ? "80–99" : d[8] < 120 ? "100–119" : d[8] < 140 ? "120–139" : "140 and over";
+    case "mode": return /minor/.test(d[10]) ? "minor" : /major/.test(d[10]) ? "major" : "unknown";
+    case "pulse": return d[9] == null ? "unknown" : d[9] ? "steady pulse" : "no steady pulse";
+    default: return "recording";
+  }
+}
+function legendItems() {
+  switch (mode) {
+    case "genre": return [...GENRES.map((g, i) => [g, PAL[i % PAL.length]]), ["other", GREY], ["untagged", LIGHT]];
+    case "decade": return [["before 1950", ramp(0)], ...DECADES.map((d, i) => [d + "s", ramp((i + 1) / DECADES.length)]), ["unknown", LIGHT]];
+    case "tempo": { const t = ["under 80","80–99","100–119","120–139","140 and over"]; return [...t.map((s, i) => [s, ramp(i / 4)]), ["unknown", LIGHT]]; }
+    case "mode": return [["major", "#e6862e"], ["minor", "#3a6fb0"], ["unknown", LIGHT]];
+    case "pulse": return [["steady pulse", "#c0392b"], ["no steady pulse", "#2c7fb8"], ["unknown", LIGHT]];
+    default: return [["recording", PAL[0]]];
+  }
+}
+let COLOURS = {};
+function buildLegend() {
+  const items = legendItems(); COLOURS = Object.fromEntries(items);
+  const n = {}; D.forEach(d => { const c = category(d); n[c] = (n[c] || 0) + 1; });
+  const el = document.getElementById("legend"); el.innerHTML = "";
+  items.forEach(([lab, col]) => {
+    const div = document.createElement("div");
+    div.innerHTML = `<span style="background:${col}"></span>${lab} <span class="dim" style="width:auto;height:auto;background:none">${(n[lab] || 0).toLocaleString("en-GB")}</span>`;
+    if (hidden.has(lab)) div.className = "off";
+    div.onclick = () => { hidden.has(lab) ? hidden.delete(lab) : hidden.add(lab); buildLegend(); draw(); };
+    el.appendChild(div);
+  });
+}
+
+function matches(d) {
+  if (!query) return true;
+  return (d[2] + " " + d[3] + " " + d[4]).toLowerCase().includes(query);
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const r = Math.max(1.2, Math.min(5, scale / 900));
+  let shown = 0;
+  // draw grey/background categories first so colours sit on top
+  const order = mode === "genre" ? (d => d[6] === "untagged" ? 0 : d[6] === "other" ? 1 : 2) : (d => 0);
+  for (const pass of [0, 1, 2]) {
+    for (const d of D) {
+      if (order(d) !== pass) continue;
+      const cat = category(d);
+      if (hidden.has(cat)) continue;
+      const x = d[0] * scale + ox, y = d[1] * scale + oy;
+      if (x < -5 || y < -5 || x > W + 5 || y > H + 5) continue;
+      const m = matches(d);
+      if (query && !m) { ctx.fillStyle = "rgba(200,200,200,0.25)"; ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2); continue; }
+      ctx.fillStyle = COLOURS[cat] || GREY;
+      ctx.globalAlpha = query ? 1 : 0.75;
+      ctx.beginPath(); ctx.arc(x, y, query ? r + 1.5 : r, 0, 6.283); ctx.fill();
+      shown++;
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (hit) {
+    const x = hit[0] * scale + ox, y = hit[1] * scale + oy;
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 6.283); ctx.stroke();
+  }
+  document.getElementById("count").textContent =
+    `${shown.toLocaleString("en-GB")} of ${D.length.toLocaleString("en-GB")} recordings in view`;
+}
+
+function nearest(px, py) {
+  let best = null, bd = 64;
+  for (const d of D) {
+    if (hidden.has(category(d)) || (query && !matches(d))) continue;
+    const dx = d[0] * scale + ox - px, dy = d[1] * scale + oy - py, q = dx * dx + dy * dy;
+    if (q < bd) { bd = q; best = d; }
+  }
+  return best;
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function describe(d) {
+  return `<strong>${esc(d[2]) || "<span class=dim>untitled</span>"}</strong><br>${esc(d[3])}<br>` +
+         `<span class="dim">${esc(d[4])}${d[5] ? " (" + d[5] + ")" : ""}<br>` +
+         `${esc(d[7]) || "no genre tag"}${d[8] ? " · " + d[8] + " BPM" : ""}${d[10] ? " · " + esc(d[10]) : ""}</span>`;
+}
+
+let drag = null, moved = false;
+cv.addEventListener("mousedown", e => { drag = [e.clientX, e.clientY, ox, oy]; moved = false; });
+window.addEventListener("mouseup", e => {
+  if (drag && !moved) {
+    const d = nearest(e.clientX, e.clientY - 44); hit = d; draw();
+    const info = document.getElementById("info");
+    if (d) {
+      let player = "";
+      if (ROOT && d[11]) {
+        const src = "file://" + ROOT.split("/").map(encodeURIComponent).join("/") + "/" + d[11].split("/").map(encodeURIComponent).join("/");
+        player = `<audio controls autoplay src="${src}"></audio><div class="dim" style="font-size:12px">Plays when ${esc(ROOT)} is reachable.</div>`;
+      } else if (d[11]) player = `<div class="dim" style="font-size:12px">${esc(d[11])}</div>`;
+      info.innerHTML = describe(d) + player;
+      info.style.display = "block";
+    } else info.style.display = "none";
+  }
+  drag = null;
+});
+window.addEventListener("mousemove", e => {
+  const tip = document.getElementById("tip");
+  if (drag) {
+    const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    ox = drag[2] + dx; oy = drag[3] + dy; tip.style.display = "none"; draw(); return;
+  }
+  if (e.target !== cv) { tip.style.display = "none"; return; }
+  const d = nearest(e.clientX, e.clientY - 44);
+  if (d) { tip.innerHTML = describe(d); tip.style.display = "block";
+           tip.style.left = Math.min(e.clientX + 14, W - 370) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+  else tip.style.display = "none";
+});
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * 0.0015), mx = e.clientX, my = e.clientY - 44;
+  ox = mx - (mx - ox) * f; oy = my - (my - oy) * f; scale *= f; draw();
+}, { passive: false });
+document.getElementById("q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); draw(); });
+document.getElementById("mode").addEventListener("change", e => { mode = e.target.value; hidden.clear(); buildLegend(); draw(); });
+window.addEventListener("resize", resize);
+const sel = document.getElementById("mode");
+for (const m of MODES) { const o = document.createElement("option"); o.value = m; o.textContent = MODE_NAMES[m]; sel.appendChild(o); }
+if (!MODES.length) sel.parentElement.style.display = "none";
+buildLegend(); resize();
+</script>
+</body>
+</html>

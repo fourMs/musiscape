@@ -147,6 +147,44 @@ of its sound found it well above chance: "salsa with brass, piano montuno and co
 model, `laion/larger_clap_music`, is such a case on Hugging Face: it scores every clip against
 every text near zero, with transformers 4 and 5 alike.
 
+## Map the collection
+
+With vectors in the database, `musiscape.soundmap` draws the whole collection on one page, so
+that recordings which sound alike lie near each other. `project` places each recording by t-SNE
+on its vector, after PCA to 50 dimensions; `neighbour_check` measures what the flattening keeps;
+`collection_map` does both and writes the page. Install the extra first:
+
+```bash
+pip install "musiscape[map]"
+musiscape map collection.duckdb --audio-root /path/to/music
+```
+
+```python
+from musiscape import soundmap
+
+c = soundmap.collection_map("collection.duckdb", "map", label_column="genres",
+                            group_column=("folder_artist", "folder_album"),
+                            audio_root="/path/to/music")
+c["label_map"], c["label_chance"], c["kept"]
+```
+
+`map.html` holds every recording and loads nothing from the network. It zooms and pans, finds
+titles, artists and albums, colours by genre tag, release decade, tempo, mode or pulse where the
+database has those columns, and plays a recording on a click when `audio_root` is reachable.
+`map.png` is the same map coloured by genre.
+
+t-SNE keeps neighbourhoods and gives up global distances: the axes mean nothing, and the position
+of one island relative to another is not to be read. The check says how much of the
+neighbourhood survives. `kept` is the share of each recording's 10 nearest neighbours in the full
+space that are among its 10 nearest on the map. `label_map` and `label_full` are the shares of
+neighbours with the same label in the two spaces, and `label_chance` the share with the labels
+shuffled, the control. Tracks of one album share a tag and a sound, so `same_group` counts the
+neighbours from a recording's own group and `label_other_groups` the label agreement among the
+neighbours from other groups. On a collection of 31,664 CD tracks with CLAP vectors, 63% of map
+neighbours shared the genre tag, against 66% in 512 dimensions and 14% shuffled; 53% did among
+neighbours from other albums, and 41% of neighbours were kept. The coordinates are cached in
+`coords.npz` and reused while the recordings are the same.
+
 ## Which model
 
 A local model keeps a private collection on the machine. Qwen 3 14B through Ollama is the
