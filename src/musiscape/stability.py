@@ -91,16 +91,12 @@ def tempo_stability(onset_env: np.ndarray, sr: int, hop: int = 512,
     counting it as disagreement would make every syncopated track look
     unstable.
     """
-    import librosa
-    try:
-        from librosa.feature.rhythm import tempo as _tempo
-    except ImportError:                                  # librosa < 0.10
-        _tempo = librosa.beat.tempo
+    from .features import estimate_tempo
 
     env = np.asarray(onset_env, float)
     n, m = _n_windows(len(env), sr, hop, win_s)
-    t = np.array([float(_tempo(onset_envelope=env[i * n:(i + 1) * n], sr=sr,
-                               hop_length=hop)[0]) for i in range(m)])
+    t = np.array([estimate_tempo(env[i * n:(i + 1) * n], sr, hop_length=hop)
+                  for i in range(m)])
 
     med = np.median(t)
     folded = t.copy()

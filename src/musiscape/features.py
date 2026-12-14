@@ -21,12 +21,13 @@ gated before use. This matters whenever the input is not a music
 collection: field recordings, broadcast audio, anything where "music" was
 decided by a detector rather than by a track listing.
 
-``tempo_bpm`` is librosa's prior-based estimator and it has no failure value:
-given an onset envelope with no periodicity it returns the tempogram bin
-nearest its 120 BPM prior. White noise returns 123.05 BPM, reproducibly. On
-704 five-minute spans of domestic television audio it returned five distinct
-values in all, 93 % of them exactly 123.0, and the other four were the
-adjacent grid points, a result indistinguishable from noise. Read ``pulse_R``
+``tempo_bpm`` (`estimate_tempo`) has no failure value: given an onset
+envelope with no periodicity it returns whichever tempogram bin happens to be
+strongest, folded into 80 to 160 BPM. White noise returns a different
+plausible tempo for each noise sample. librosa's default estimator, with its
+log-normal prior at 120 BPM, does worse: it returns the bin nearest 120, 123.05
+BPM for white noise, and on 704 five-minute spans of domestic television audio
+93 % of its answers were exactly 123.0. Read ``pulse_R``
 first, against ``pulse_R_null`` beside it: the R that onsets of the same
 number and strength at random times score, about 0.05 to 0.15 for a
 four-minute track. Below ``2 * pulse_R_null`` there is no steady pulse for a
@@ -119,6 +120,53 @@ def feats_2hz(y, sr):
                               for i in range(n)], 1)
     return agg(C), agg(M), np.array([rms[i * step:(i + 1) * step].mean()
                                      for i in range(n)])
+
+
+#: Octave into which `estimate_tempo` folds its estimate, BPM.
+TEMPO_FOLD = (80.0, 160.0)
+
+
+def estimate_tempo(onset_envelope, sr: int, hop_length: int = 512,
+                   fold: tuple[float, float] | None = TEMPO_FOLD) -> float:
+    """The tempo of an onset envelope: librosa's tempogram with a flat prior, folded by octaves.
+
+    librosa's default weighs candidate tempi by a log-normal prior centred at 120 BPM, which pulls
+    estimates towards 120 from both sides, often at ratios that are not octaves: on the public
+    Ballroom set it moved waltzes at 87 BPM to about 123 (3:2), and on GiantSteps Tempo drum and
+    bass at 174 BPM to about 117 (2:3). Octave-tolerant scoring does not count those errors. A
+    flat prior over 30 to 300 BPM avoids them but often takes double the beat; halving or doubling
+    its estimate into ``fold`` keeps the gain and moves the estimate only by octaves. On the two
+    sets the errors wrong even with octaves and thirds allowed fell from 30% to 14% and from 52% to
+    18%, and the estimates within 4% rose from 53% to 59% and from 45% to 59%.
+
+    Args:
+        onset_envelope: onset strength per frame, as from `librosa.onset.onset_strength`.
+        sr: sample rate of the audio behind the envelope.
+        hop_length: hop of the envelope in samples.
+        fold: ``(low, high)`` BPM, one octave (``high == 2 * low``); music outside it is
+            reported at half or double its tempo, as drum and bass at 174 BPM comes out at 87.
+            ``None`` returns the flat estimate unfolded.
+
+    Returns:
+        The tempo in BPM. Like any tempogram estimate it answers even when there is no pulse;
+        read `has_pulse` first.
+    """
+    import librosa
+    import scipy.stats
+    try:
+        from librosa.feature.rhythm import tempo as _tempo
+    except ImportError:                                  # librosa < 0.10
+        _tempo = librosa.beat.tempo
+    if fold is not None and abs(fold[1] - 2 * fold[0]) > 1e-9:
+        raise ValueError("fold must span one octave: (low, 2 * low)")
+    t = float(_tempo(onset_envelope=np.asarray(onset_envelope, float), sr=sr,
+                     hop_length=hop_length, prior=scipy.stats.uniform(30, 270))[0])
+    if fold is not None and t > 0:
+        while t >= fold[1]:
+            t /= 2
+        while t < fold[0]:
+            t *= 2
+    return t
 
 
 def has_pulse(feat: dict, factor: float = 2.0) -> bool:
@@ -248,11 +296,7 @@ def extract_track(y: np.ndarray, sr: int, block_s: float = 300.0) -> dict:
 
         db = librosa.amplitude_to_db(rms + 1e-12)
         crest_db, rms_dbfs = _crest(yt)
-        try:
-            from librosa.feature.rhythm import tempo as _tempo
-        except ImportError:                              # librosa < 0.10
-            _tempo = librosa.beat.tempo
-        tempo_bpm = float(_tempo(onset_envelope=flux, sr=sr)[0])
+        tempo_bpm = estimate_tempo(flux, sr)
         pulse = amusic.pulse_clarity(yt, sr)
         fifths = amusic.fifths_center(chroma)
         tartyp = amusic.tartyp_profile(yt, sr)
@@ -333,11 +377,7 @@ def _extract_long(y: np.ndarray, sr: int, block_s: float) -> dict:
 
         db = librosa.amplitude_to_db(rms + 1e-12)
         crest_db, rms_dbfs = blocked.crest(yt)
-        try:
-            from librosa.feature.rhythm import tempo as _tempo
-        except ImportError:                              # librosa < 0.10
-            _tempo = librosa.beat.tempo
-        tempo_bpm = float(_tempo(onset_envelope=flux, sr=sr)[0])
+        tempo_bpm = estimate_tempo(flux, sr)
         pulse = amusic.pulse_clarity(None, sr, env=fr["mel_env"])
         fifths = amusic.fifths_center(chroma)
         tartyp = amusic.tartyp_profile(None, sr, frames=fr)

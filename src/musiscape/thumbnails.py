@@ -915,8 +915,9 @@ def notes_from_features(feats: list[dict]) -> dict:
     """(album, track) → "key · bpm" annotation for thumbnail title bars.
 
     The BPM shown is the perceptually-weighted tempo estimate
-    (``tempo_bpm``, librosa's prior-based estimator, which targets the
-    felt beat rather than the subdivision the phase-lock peaks on);
+    (``tempo_bpm``, `musiscape.features.estimate_tempo`, folded into one
+    octave so that it names a beat rather than the subdivision the
+    phase-lock peaks on);
     when pulse clarity is low (R < 0.1, i.e. rubato or drifting
     material) it is prefixed with ``~``—a nominal tempo, not a felt
     one. Falls back to ``pulse_bpm`` when ``tempo_bpm`` is absent.

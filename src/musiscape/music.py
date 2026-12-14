@@ -39,9 +39,9 @@ def _require_librosa():
 def tempogram(y, sr, hop=512, win_s=8.0):
     """Autocorrelation tempogram of the onset-strength envelope.
 
-    Returns (times, bpm_axis, T, tempo_bpm): the tempogram plus librosa's
-    global tempo estimate (which resolves the octave ambiguity a raw
-    tempogram argmax suffers from).
+    Returns (times, bpm_axis, T, tempo_bpm): the tempogram plus the global
+    tempo estimate of `musiscape.features.estimate_tempo`, folded into one
+    octave, which resolves the ambiguity a raw tempogram argmax suffers from.
     """
     librosa = _require_librosa()
     onset = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
@@ -51,11 +51,8 @@ def tempogram(y, sr, hop=512, win_s=8.0):
     times = librosa.frames_to_time(np.arange(T.shape[1]), sr=sr,
                                    hop_length=hop)
     bpm = librosa.tempo_frequencies(T.shape[0], sr=sr, hop_length=hop)
-    try:
-        from librosa.feature.rhythm import tempo as _tempo
-    except ImportError:                      # librosa < 0.10
-        _tempo = librosa.beat.tempo
-    t_est = float(_tempo(onset_envelope=onset, sr=sr, hop_length=hop)[0])
+    from .features import estimate_tempo
+    t_est = estimate_tempo(onset, sr, hop_length=hop)
     return times, bpm, T, t_est
 
 

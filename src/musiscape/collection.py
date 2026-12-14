@@ -55,8 +55,9 @@ DESCRIPTORS = {
     "has_pulse": "true when pulse_R is at least twice pulse_R_null (musiscape.features."
                  "has_pulse); tempo values of a recording without a pulse may be the "
                  "estimator's prior, not the music",
-    "tempo_bpm": "librosa's tempo estimate, BPM; it always returns a value, so read it only "
-                 "where has_pulse is true",
+    "tempo_bpm": "tempo, BPM, by musiscape.features.estimate_tempo: a flat prior, folded by "
+                 "octaves into 80 to 160 BPM, so faster music is reported at half its tempo; it "
+                 "always returns a value, so read it only where has_pulse is true",
     "key_windowed": "most common key across windows of the recording",
     "key_agreement": "share of windows whose key equals key_windowed, 0 to 1",
     "key_windows": "number of windows behind key_windowed",
