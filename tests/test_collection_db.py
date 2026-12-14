@@ -177,3 +177,15 @@ def test_result_notes(db):
     assert "notes" not in collection.query(con, "SELECT count(*) FROM recordings")
     # an ungrouped NULL (a missing year in a plain list) is not flagged
     assert "notes" not in collection.query(con, "SELECT title, year FROM recordings")
+
+
+def test_fifths_steps_filled_from_chroma_for_older_records():
+    from musiscape.music import fifths_center
+    g_major = [0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 1]          # D, E, G, B
+    old = collection.flatten_record({"audio_sha256": "a", "features": {"chroma": g_major}})
+    assert old["fifths_steps"] == fifths_center(g_major)["center_fifths"]
+    assert 0 <= old["fifths_steps"] < 12
+    new = collection.flatten_record({"audio_sha256": "b", "features": {
+        "chroma": g_major, "fifths_steps": 5.0}})
+    assert new["fifths_steps"] == 5.0                          # a stored value is kept
+    assert "fifths_steps" not in collection.flatten_record({"audio_sha256": "c", "features": {}})

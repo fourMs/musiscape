@@ -295,6 +295,7 @@ def _descriptors(dur, yt, sr, onsets, centroid, flatness, zcr, flux, pe, he, cre
         "tempo_windowed_bpm": ts["tempo_bpm"],
         "tempo_agreement": ts["agreement"],
         "fifths_center": fifths["center_note"],
+        "fifths_steps": fifths["center_fifths"],
         "fifths_R": fifths["R"],
         "tartyp": tartyp["dist"],
     }

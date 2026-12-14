@@ -63,6 +63,9 @@ DESCRIPTORS = {
     "tempo_windowed_bpm": "median tempo across windows, BPM",
     "tempo_agreement": "share of windows whose tempo agrees with tempo_windowed_bpm, 0 to 1",
     "fifths_center": "pitch class at the centre of mass of the chroma on the circle of fifths",
+    "fifths_steps": "the same centre as a position on the circle of fifths, 0 to 12 steps from C "
+                    "(1 is G, 11 is F); circular, so average it with circular statistics; filled "
+                    "from the chroma for records extracted before the field existed",
     "fifths_R": "concentration of the chroma on the circle of fifths, 0 (spread) to 1 (one class)",
     "tartyp_": "prefix: share of the recording in each of Schaeffer's TARTYP sound-object "
                "classes, by musiscape.music.tartyp_profile; Np is N', Npp is N'', "
@@ -133,7 +136,8 @@ def flatten_record(rec: dict) -> dict:
     top-level field share a name, the descriptor keeps the name and the field gets ``_tag``
     (``duration_s`` measured against ``duration_s_tag`` read from the container). A record whose
     extraction failed has no ``features`` and is kept with its tags only. ``has_pulse`` is added
-    from `musiscape.features.has_pulse`.
+    from `musiscape.features.has_pulse`, and ``fifths_steps`` from the chroma where an older
+    record lacks it.
     """
     feats = rec.get("features") or {}
     row = {}
@@ -148,6 +152,9 @@ def flatten_record(rec: dict) -> dict:
                 row[f"{_column_name(k)}_{_column_name(kk)}"] = vv
         else:
             row[_column_name(k)] = v
+    if feats and "fifths_steps" not in feats and feats.get("chroma"):
+        from .music import fifths_center
+        row["fifths_steps"] = fifths_center(feats["chroma"])["center_fifths"]
     row["has_pulse"] = has_pulse(feats) if feats else None
     return row
 
