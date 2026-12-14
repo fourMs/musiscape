@@ -266,3 +266,23 @@ and the per-piece descriptors here together with MGT's video analysis and ambisc
 recording, and adds speaker turns, a web player with an advanced research view, and archival metadata
 (EBUCore, IIIF, PREMIS, JAMS, METS, BagIt). Start there for a concert or lecture video, and use musiscape
 directly for collections and for the music descriptors.
+
+## The steadiest excerpt of a solo
+
+For a highlights video, a soloist's excerpt should be where the line sounds and holds its pitch.
+`music.steady_pitch_windows` runs pYIN over the solo once and scores every window by the voiced
+fraction, the share of frames more than 35 cents off the nearest semitone, and the short broken
+notes, steadiest first:
+
+```python
+import librosa
+from musiscape import music
+
+y, sr = librosa.load("desk.wav", sr=22050, offset=1420, duration=80)
+best = music.steady_pitch_windows(y, sr, window_s=11)["windows"][0]
+```
+
+Give it the soloist's own microphone or a feed where the solo leads, and bound `fmin` and `fmax`
+to the instrument. The score ranks windows of one recording against each other; it says nothing
+across recordings. Listen to the winner and look at its picture before using it.
+

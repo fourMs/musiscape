@@ -16,6 +16,10 @@
 
 ::: musiscape.features
 
+## Tempogram, chroma, pulse and pitch views
+
+::: musiscape.music
+
 ## Long recordings in blocks
 
 ::: musiscape.blocked

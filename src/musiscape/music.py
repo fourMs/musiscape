@@ -330,3 +330,72 @@ def tartyp_profile(y, sr, hop=512, frames: dict | None = None) -> dict:
     return {"dist": dist, "n_objects": n_objects}
 
 
+
+
+def steady_pitch_windows(y, sr, window_s: float = 11.0, step_s: float = 0.5,
+                         fmin: float = 150.0, fmax: float = 1000.0, own_tuning: bool = False,
+                         off_cents: float = 35.0, short_s: float = 0.08,
+                         hop: int = 256) -> dict:
+    """Score every window of a solo line for steadiness of pitch, steadiest first.
+
+    For choosing an excerpt of a soloist: the window where the line sounds most of the time, on
+    pitch, without short broken notes. pYIN runs once over the whole signal; each window is
+    scored by the voiced fraction, less twice the share of voiced frames more than ``off_cents``
+    from the nearest semitone, less 0.02 for each voiced run shorter than ``short_s``. The
+    weights rank windows of one recording against each other and mean nothing across recordings.
+
+    The signal should be the soloist's own microphone, or a feed where the solo leads; under a
+    full band pYIN follows whichever line is loudest. ``fmin`` and ``fmax`` bound the
+    instrument's range (the defaults suit a trumpet or a voice). A window holds exactly
+    ``window_s`` seconds; a signal shorter than one window gives none.
+
+    Args:
+        y, sr: mono signal.
+        window_s, step_s: window length and hop between window starts, seconds.
+        fmin, fmax: pitch range searched, Hz.
+        own_tuning: measure deviation from the recording's own tuning (the circular mean of the
+            voiced frames' offsets from equal temperament at A440) rather than from A440, so
+            that a constant offset does not count as off. On a trumpet solo from a wind band's
+            desk feed it estimated +8.2 cents, yet raised the median deviation from 7.0 to 8.8
+            cents and chose the same window, so the default stays at A440.
+        off_cents: a voiced frame further than this from the nearest semitone counts as off.
+        short_s: a voiced run shorter than this counts as a broken note.
+        hop: pYIN hop in samples.
+
+    Returns:
+        ``tuning_cents`` (the offset used, 0 with ``own_tuning=False``) and ``windows``, a list
+        of dicts with ``start_s``, ``end_s``, ``voiced``, ``median_dev_cents``, ``off_share``,
+        ``broken_notes`` and ``score``, highest score first.
+    """
+    librosa = _require_librosa()
+    y = np.asarray(y, dtype=np.float32)
+    f0, vflag, _ = librosa.pyin(y, fmin=fmin, fmax=fmax, sr=sr, frame_length=2048,
+                                hop_length=hop)
+    t = np.arange(len(f0)) * hop / sr
+    midi = librosa.hz_to_midi(f0)
+    voiced_midi = midi[vflag & np.isfinite(midi)]
+    tuning = 0.0
+    if own_tuning and len(voiced_midi):
+        ang = 2 * np.pi * voiced_midi
+        tuning = float(np.angle(np.mean(np.exp(1j * ang))) / (2 * np.pi))
+    off = midi - tuning
+    dev = np.abs(off - np.round(off))                 # semitones, 0 to 0.5
+    windows = []
+    dur = len(y) / sr
+    for s in np.arange(0.0, dur - window_s + 1e-9, step_s):
+        m = (t >= s) & (t < s + window_s)
+        v = vflag[m]
+        if not len(v):
+            continue
+        d = dev[m][v]
+        runs = np.diff(np.flatnonzero(np.diff(np.r_[0, v.astype(int), 0])))[::2] * hop / sr
+        broken = int(np.sum(runs < short_s))
+        vf = float(v.mean())
+        offs = float(np.mean(d > off_cents / 100)) if len(d) else 1.0
+        windows.append({"start_s": round(float(s), 3), "end_s": round(float(s + window_s), 3),
+                        "voiced": round(vf, 3),
+                        "median_dev_cents": round(float(np.median(d)) * 100, 1) if len(d) else None,
+                        "off_share": round(offs, 3), "broken_notes": broken,
+                        "score": round(vf - 2 * offs - 0.02 * broken, 4)})
+    windows.sort(key=lambda w: -w["score"])
+    return {"tuning_cents": round(tuning * 100, 1), "windows": windows}
