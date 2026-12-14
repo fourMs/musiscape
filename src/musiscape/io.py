@@ -234,3 +234,20 @@ def load_stereo(track: Track, sr: int = 22050,
     if y.ndim == 1:
         y = np.stack([y, y])
     return y[:2], sr
+
+
+def clip_mp3(path: str | Path, start_s: float, duration_s: float, bitrate_kbps: int = 128) -> bytes:
+    """A span of any file ffmpeg reads, encoded as MP3 in memory: for listening, not analysis."""
+    import shutil
+    import subprocess
+
+    if shutil.which("ffmpeg") is None:
+        raise RuntimeError("a clip needs ffmpeg on PATH (install ffmpeg)")
+    cmd = ["ffmpeg", "-v", "error", "-ss", f"{max(0.0, start_s):.3f}", "-i", str(path),
+           "-t", f"{duration_s:.3f}", "-vn", "-c:a", "libmp3lame", "-b:a", f"{int(bitrate_kbps)}k",
+           "-f", "mp3", "-"]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0 or not proc.stdout:
+        raise RuntimeError(f"ffmpeg could not cut {Path(path).name}: "
+                           f"{proc.stderr.decode(errors='replace').strip()[-200:]}")
+    return proc.stdout

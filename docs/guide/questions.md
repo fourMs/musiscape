@@ -111,6 +111,17 @@ claude mcp add collection -- musiscape-mcp --db /path/to/collection.duckdb
 Any client that speaks MCP can use it, including one in front of a local open model, so a
 private collection need not leave the machine.
 
+With `--audio-root`, the folder the `path` column is relative to, the server offers a `clip`
+tool as well: up to 30 s of one recording as MP3, from the middle unless a start is given, so
+that a client which plays audio can let the answer be heard, and a model that hears audio can
+listen to it. The clip goes to whatever model the client uses, so leave `--audio-root` out
+where the audio must not leave the machine. A path in the database that leads outside the
+folder is refused.
+
+```bash
+musiscape-mcp --db collection.duckdb --audio-root /path/to/music
+```
+
 ## Search by sound
 
 Questions about how recordings sound ("slow solo piano with a lot of reverb", "tracks like this

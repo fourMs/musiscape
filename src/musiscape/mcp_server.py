@@ -4,7 +4,10 @@ The server opens a database written by `musiscape.collection.build_database`, re
 offers a language model three tools: ``schema`` (tables, columns and what each column measures),
 ``sql`` (one SELECT, with its rows) and ``describe_column`` (the distribution of one column), and
 a fourth, ``similar``, when the database holds vectors from `collection.add_embeddings`: search
-by a description in words or by another recording.
+by a description in words or by another recording. Given ``--audio-root``, the folder the
+``path`` column is relative to, it also offers ``clip``: up to 30 s of a recording as MP3, so
+that an answer can be listened to. A clip goes to whatever model the client uses; leave
+``--audio-root`` out where the audio must not leave the machine.
 Any MCP client can use it: Claude Code, Claude Desktop, or a local open model behind a client
 that speaks MCP. The model writes the query; the numbers in the answer come from the database.
 
@@ -48,9 +51,14 @@ in the answer where it applies. A result may carry notes: read them before answe
 """
 
 
+#: The longest clip the ``clip`` tool returns, seconds.
+MAX_CLIP_S = 30.0
+
+
 def make_server(db, name: str = "musiscape-collection", max_rows: int = 200,
-                timeout_s: float = 30.0):
-    """The MCP server for one collection database, not yet running."""
+                timeout_s: float = 30.0, audio_root=None):
+    """The MCP server for one collection database, not yet running. With ``audio_root``, the
+    folder the ``path`` column is relative to, it offers the ``clip`` tool."""
     from mcp.server.mcpserver import MCPServer
     from mcp.types import ToolAnnotations
 
@@ -153,6 +161,35 @@ def make_server(db, name: str = "musiscape-collection", max_rows: int = 200,
                 return json.dumps({"error": f"{type(e).__name__}: {e}"})
             return json.dumps(res, ensure_ascii=False)
 
+    if audio_root is not None:
+        from mcp.server.mcpserver import Audio
+
+        @server.tool(annotations=ro)
+        def clip(recording: str, start_s: float = -1.0, duration_s: float = 15.0) -> list:
+            """Up to 30 s of one recording (its audio_sha256) as MP3, to listen to. start_s is
+            seconds from the beginning; leave it out for a span from the middle of the
+            recording. Returns a line saying which recording and span, then the audio."""
+            from .io import clip_mp3
+            try:
+                path, dur = collection.recording_file(con, recording, audio_root)
+                if path is None:
+                    return [json.dumps({"error": f"no recording {recording} with a path"})]
+                if not path.exists():
+                    return [json.dumps({"error": f"{path.name} is not reachable; "
+                                                 "is the audio folder mounted?"})]
+                d = min(max(float(duration_s), 1.0), MAX_CLIP_S)
+                if dur is not None:
+                    d = min(d, dur)
+                start = float(start_s)
+                if start < 0:
+                    start = max(0.0, ((dur or d) - d) / 2)
+                data = clip_mp3(path, start, d)
+            except Exception as e:
+                return [json.dumps({"error": f"{type(e).__name__}: {e}"})]
+            info = {"recording": recording, "file": path.name, "start_s": round(start, 2),
+                    "duration_s": round(d, 2), "format": "mp3"}
+            return [json.dumps(info, ensure_ascii=False), Audio(data=data, format="mpeg")]
+
     return server
 
 
@@ -165,11 +202,15 @@ def main(argv=None):
     p.add_argument("--name", default="musiscape-collection", help="server name")
     p.add_argument("--max-rows", type=int, default=200, help="default row limit of sql")
     p.add_argument("--timeout", type=float, default=30.0, help="seconds before a query stops")
+    p.add_argument("--audio-root", default=None,
+                   help="folder the path column is relative to; offers the clip tool, which "
+                        "sends audio to the client's model")
     args = p.parse_args(argv)
     db = Path(args.db).expanduser()
     if not db.exists():
         p.error(f"no database at {db}")
-    make_server(db, name=args.name, max_rows=args.max_rows, timeout_s=args.timeout).run("stdio")
+    make_server(db, name=args.name, max_rows=args.max_rows, timeout_s=args.timeout,
+                audio_root=args.audio_root).run("stdio")
 
 
 if __name__ == "__main__":

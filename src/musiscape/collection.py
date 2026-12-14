@@ -539,3 +539,21 @@ def vector_of(con, recording: str, name: str = "clap", key: str = "audio_sha256"
         raise ValueError("name and key must be plain identifiers")
     row = con.execute(f"SELECT vec FROM {name}_vectors WHERE {key} = ?", [recording]).fetchone()
     return None if row is None else np.asarray(row[0], dtype=np.float32)
+
+
+def recording_file(con, recording: str, audio_root, table: str = "recordings",
+                   key: str = "audio_sha256"):
+    """The audio file of one recording and its duration, from the ``path`` column under
+    ``audio_root``; ``(None, None)`` when the recording is unknown. A path that leads outside
+    ``audio_root`` raises ValueError."""
+    if not (_IDENT.match(table) and _IDENT.match(key)):
+        raise ValueError("table and key must be plain identifiers")
+    row = con.execute(f"SELECT path, duration_s FROM {table} WHERE {key} = ?",
+                      [recording]).fetchone()
+    if row is None or not row[0]:
+        return None, None
+    root = Path(audio_root).expanduser().resolve()
+    f = (root / row[0]).resolve()
+    if not f.is_relative_to(root):
+        raise ValueError(f"the path of {recording} leads outside {root}")
+    return f, (float(row[1]) if row[1] is not None else None)
